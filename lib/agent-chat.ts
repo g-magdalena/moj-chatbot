@@ -12,7 +12,7 @@ import { MAX_AGENT_STEPS, isStepLimitReached } from "./agent-request.ts";
 import { IMAGE_MODEL_ID, onlySafeImageParts } from "./images.ts";
 import { createImageTool } from "./image-tool.ts";
 import { buildSystemPrompt, onlyConversationMessages } from "./studio-nova.ts";
-import { aktualnyCzas, pogoda } from "./tools.ts";
+import { aktualnyCzas, pogoda, swietaWPolsce } from "./tools.ts";
 
 // Tryb "chat" agenta: rozmowa ze streamingiem i narzędziami.
 // Sesję i konfigurację sprawdza endpoint, zanim wywoła tę funkcję.
@@ -32,6 +32,8 @@ export async function handleChat(body: unknown, config: { apiKey: string; modelI
     aktualnyCzas,
     // Pogoda z darmowego API Open-Meteo (bez klucza).
     pogoda,
+    // Dni ustawowo wolne w Polsce z darmowego API Nager.Date (bez klucza).
+    swietaWPolsce,
     // Generowanie obrazu: Nano Banana 2 przez OpenRouter. Do modelu wraca tylko krótki tekst.
     wygenerujObraz: createImageTool(async (opis) => {
       const result = await generateImage({ model: openrouter.imageModel(IMAGE_MODEL_ID), prompt: opis });

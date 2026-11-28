@@ -6,6 +6,7 @@ export const TOOL_LABELS: Record<string, string> = {
   aktualnyCzas: "🕒 aktualnyCzas",
   pogoda: "🌤️ pogoda",
   wygenerujObraz: "🎨 obraz",
+  swietaWPolsce: "🎄 święta",
 };
 
 type PartLike = { type: string; toolName?: string };
