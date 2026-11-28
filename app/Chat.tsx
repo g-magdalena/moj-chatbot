@@ -1,10 +1,12 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
+import { DefaultChatTransport } from "ai";
 import { useRouter } from "next/navigation";
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { type PreparedImage, prepareImage } from "@/lib/image-client";
+import { type GeneratedImageOutput, withoutGeneratedImageData } from "@/lib/image-tool";
 import {
   IMAGE_PROMPT_SUGGESTIONS,
   MAX_IMAGE_PROMPT,
@@ -22,49 +24,50 @@ const fetchedAtFormat = new Intl.DateTimeFormat("pl-PL", {
   timeZone: "Europe/Warsaw",
 });
 
-type GeneratedItem = {
-  id: string;
-  prompt: string;
-  afterIndex: number; // za którą wiadomością rozmowy pokazać obraz
-  status: "loading" | "done" | "error";
-  image?: string;
-  modelId?: string | null;
-  error?: string;
+type ImageToolPart = {
+  type: "tool-wygenerujObraz";
+  toolCallId: string;
+  state: string;
+  output?: GeneratedImageOutput;
 };
 
-// Zlecenie wygenerowania obrazu i wynik w rozmowie. Obraz nie trafia do historii czatu,
-// więc nie jest wysyłany z powrotem do modelu przy kolejnych wiadomościach.
-function GeneratedImage({ item }: { item: GeneratedItem }) {
+// Wynik narzędzia „wygenerujObraz” w rozmowie: obraz, przycisk „Pobierz” i model.
+function ToolImage({ part }: { part: ImageToolPart }) {
+  if (part.state === "input-streaming" || part.state === "input-available") {
+    return <p className="status">Generuję obraz…</p>;
+  }
+  const output = part.output;
+  if (!output) return null;
+  if (!output.ok) {
+    return (
+      <p className="error" role="alert">
+        {output.blad}
+      </p>
+    );
+  }
+  if (!output.image) return null;
   return (
     <>
-      <div className="message user">
-        <strong>Ty</strong>
-        <p>🎨 Wygeneruj obraz: {item.prompt}</p>
-      </div>
-      <div className="message assistant">
-        <strong>Chatbot</strong>
-        {item.status === "loading" && <p className="status">Generuję obraz…</p>}
-        {item.status === "error" && (
-          <p className="error" role="alert">
-            {item.error}
-          </p>
-        )}
-        {item.status === "done" && item.image && (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="generated" src={item.image} alt={item.prompt} />
-            <div className="image-footer">
-              <a className="download" href={item.image} download={downloadFilename(item.image)}>
-                Pobierz
-              </a>
-              {item.modelId && <span className="model-id">model: {item.modelId}</span>}
-            </div>
-          </>
-        )}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="generated" src={output.image} alt={output.opis} />
+      <div className="image-footer">
+        <a className="download" href={output.image} download={downloadFilename(output.image)}>
+          Pobierz
+        </a>
+        {output.modelId && <span className="model-id">model: {output.modelId}</span>}
       </div>
     </>
   );
 }
+
+// Wszystko idzie do jednego endpointu agenta. Przed wysłaniem historii usuwamy z niej
+// pliki wygenerowanych obrazów — model ich nie potrzebuje, a zapytanie byłoby za duże.
+const agentTransport = new DefaultChatTransport({
+  api: "/api/agent",
+  prepareSendMessagesRequest: ({ id, messages, body }) => ({
+    body: { ...body, id, mode: "chat", messages: withoutGeneratedImageData(messages) },
+  }),
+});
 
 // Linki w odpowiedziach otwierają się w nowej karcie.
 // `node` to wewnętrzne pole react-markdown, nie trafia do HTML.
@@ -94,26 +97,45 @@ function Sources({ sources, fetchedAt }: { sources: SourcePart[]; fetchedAt?: nu
 }
 
 export default function Chat() {
-  const { messages, sendMessage, status, error } = useChat();
+  const { messages, sendMessage, status, error } = useChat({ transport: agentTransport });
   const [input, setInput] = useState("");
   const [mode, setMode] = useState<"chat" | "analysis">("chat");
   const router = useRouter();
 
   const [photo, setPhoto] = useState<PreparedImage | null>(null);
   const [photoError, setPhotoError] = useState("");
-  const [generated, setGenerated] = useState<GeneratedItem[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
-  const generatingRef = useRef(false);
+  // Ref działa od razu, jeszcze przed odświeżeniem przycisków, więc szybkie
+  // podwójne kliknięcie nie wyśle dwóch zleceń.
+  const sendingRef = useRef(false);
 
-  const isGenerating = generated.some((item) => item.status === "loading");
-  const isBusy = status === "submitted" || status === "streaming" || isGenerating;
+  const isBusy = status === "submitted" || status === "streaming";
   const isEmpty = input.trim() === "";
+
+  useEffect(() => {
+    if (status === "ready" || status === "error") sendingRef.current = false;
+  }, [status]);
+
+  // Czy ostatnia odpowiedź właśnie generuje obraz (dla napisu na przycisku).
+  const lastMessage = messages[messages.length - 1];
+  const isGeneratingImage =
+    isBusy &&
+    lastMessage?.role === "assistant" &&
+    lastMessage.parts.some(
+      (part) => part.type === "tool-wygenerujObraz" && (part.state === "input-streaming" || part.state === "input-available"),
+    );
+
+  function send(message: Parameters<typeof sendMessage>[0]) {
+    if (isBusy || sendingRef.current) return;
+    sendingRef.current = true;
+    sendMessage(message);
+  }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if ((isEmpty && !photo) || isBusy) return;
     const text = input.trim() || "Co widzisz na tym zdjęciu?";
-    sendMessage(
+    send(
       photo
         ? { text, files: [{ type: "file", mediaType: photo.mediaType, filename: photo.filename, url: photo.url }] }
         : { text },
@@ -140,36 +162,14 @@ export default function Chat() {
     }
   }
 
-  async function handleGenerate() {
+  // Przycisk „Wygeneruj obraz” to skrót: wysyła do agenta prośbę o obraz,
+  // a agent sam używa narzędzia wygenerujObraz.
+  function handleGenerate() {
     const prompt = input.trim();
-    // Ref działa od razu, jeszcze przed odświeżeniem przycisku, więc szybkie
-    // podwójne kliknięcie nie wyśle dwóch zleceń.
-    if (!prompt || isBusy || generatingRef.current) return;
-    generatingRef.current = true;
-    const id = crypto.randomUUID();
-    // Obraz pojawia się w rozmowie za ostatnią wiadomością w chwili zlecenia.
-    setGenerated((items) => [...items, { id, prompt, afterIndex: messages.length, status: "loading" }]);
+    if (!prompt || isBusy) return;
+    send({ text: `Wygeneruj obraz: ${prompt}` });
     setInput("");
     setPhotoError("");
-    const update = (patch: Partial<GeneratedItem>) =>
-      setGenerated((items) => items.map((item) => (item.id === id ? { ...item, ...patch } : item)));
-    try {
-      const res = await fetch("/api/image", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.image) {
-        update({ status: "error", error: data.error || "Nie udało się wygenerować obrazu." });
-        return;
-      }
-      update({ status: "done", image: data.image, modelId: data.modelId });
-    } catch {
-      update({ status: "error", error: "Brak połączenia z serwerem. Spróbuj ponownie." });
-    } finally {
-      generatingRef.current = false;
-    }
   }
 
   async function handleLogout() {
@@ -212,9 +212,6 @@ export default function Chat() {
 
       <div className="mode" hidden={mode !== "chat"}>
         <section className="messages" aria-label="Rozmowa">
-          {generated.filter((item) => item.afterIndex === 0).map((item) => (
-            <GeneratedImage key={item.id} item={item} />
-          ))}
           {messages.map((message, index) => {
             const sources = message.parts.filter((part): part is SourcePart => part.type === "source-url");
             const metadata = message.metadata as { fetchedAt?: number; modelId?: string } | undefined;
@@ -243,6 +240,9 @@ export default function Chat() {
                         <img key={`${message.id}-${i}`} className="thumb" src={part.url} alt="Wysłane zdjęcie" />
                       );
                     }
+                    if (part.type === "tool-wygenerujObraz") {
+                      return <ToolImage key={`${message.id}-${i}`} part={part as unknown as ImageToolPart} />;
+                    }
                     if (part.type !== "text") return null;
                     // Odpowiedzi modelu w Markdown (pogrubienia, listy). Surowy HTML nie jest
                     // wyświetlany, więc model nie wstrzyknie na stronę własnego kodu.
@@ -257,11 +257,6 @@ export default function Chat() {
                   {sources.length > 0 && <Sources sources={sources} fetchedAt={metadata?.fetchedAt} />}
                   {answersPhoto && metadata?.modelId && <p className="model-id">model: {metadata.modelId}</p>}
                 </div>
-                {generated
-                  .filter((item) => item.afterIndex === index + 1)
-                  .map((item) => (
-                    <GeneratedImage key={item.id} item={item} />
-                  ))}
               </Fragment>
             );
           })}
@@ -324,7 +319,7 @@ export default function Chat() {
             title={`Wysyła wpisany opis (do ${MAX_IMAGE_PROMPT} znaków) do generatora obrazów`}
             onClick={handleGenerate}
           >
-            {isGenerating ? "Generuję obraz…" : "Wygeneruj obraz"}
+            {isGeneratingImage ? "Generuję obraz…" : "Wygeneruj obraz"}
           </button>
         </div>
 

@@ -44,7 +44,14 @@ Data i czas:
 Pogoda:
 - Gdy pytanie dotyczy pogody, temperatury lub opadów, użyj narzędzia pogoda
   (zamiast wyszukiwania). Podaj miejsce, wartości z narzędzia i datę pobrania danych.
-- Gdy narzędzie zwróci komunikat błędu, przekaż go użytkownikowi. Nie zgaduj pogody.`;
+- Gdy narzędzie zwróci komunikat błędu, przekaż go użytkownikowi. Nie zgaduj pogody.
+
+Obrazy:
+- Gdy użytkownik prosi o obraz, grafikę, logo, plakat albo baner, użyj narzędzia
+  wygenerujObraz z dokładnym opisem (treść, styl, kolory, format). Nie opisuj obrazu
+  słowami zamiast go wygenerować.
+- Obraz pokazuje się użytkownikowi automatycznie. Po wygenerowaniu napisz jedno krótkie zdanie,
+  co przygotowałeś. Nie wstawiaj linków ani kodu obrazu.`;
 
 // Reguły trybu analizy (lekcja: structured output). Kształt wyniku wymusza schemat.
 const ANALYSIS_RULES = `Tryb analizy wiadomości. Zwracasz wyłącznie obiekt zgodny z podanym schematem.

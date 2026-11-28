@@ -1,0 +1,93 @@
+import { createOpenRouter } from "@openrouter/ai-sdk-provider";
+import {
+  convertToModelMessages,
+  createUIMessageStreamResponse,
+  generateImage,
+  isStepCount,
+  streamText,
+  toUIMessageStream,
+  type UIMessage,
+} from "ai";
+import { IMAGE_MODEL_ID, onlySafeImageParts } from "./images.ts";
+import { createImageTool } from "./image-tool.ts";
+import { buildSystemPrompt, onlyConversationMessages } from "./studio-nova.ts";
+import { aktualnyCzas, pogoda } from "./tools.ts";
+
+// Tryb "chat" agenta: rozmowa ze streamingiem i narzędziami.
+// Sesję i konfigurację sprawdza endpoint, zanim wywoła tę funkcję.
+export async function handleChat(body: unknown, config: { apiKey: string; modelId: string }) {
+  // Tylko role user/assistant i tylko zdjęcia JPG/PNG/WEBP przesłane jako dane.
+  const messages = onlySafeImageParts(
+    onlyConversationMessages<UIMessage>((body as { messages?: unknown } | null)?.messages),
+  );
+
+  const openrouter = createOpenRouter({ apiKey: config.apiKey });
+
+  const tools = {
+    // Gotowe narzędzie OpenRouter: wyszukiwanie wykonuje serwer OpenRouter.
+    // "auto": OpenRouter sam dobiera wyszukiwarkę i zwraca cytowania z linkami.
+    web_search: openrouter.tools.webSearch({ maxResults: 3, engine: "auto" }),
+    // Nasza własna funkcja (function calling): data, dzień tygodnia i godzina w Polsce.
+    aktualnyCzas,
+    // Pogoda z darmowego API Open-Meteo (bez klucza).
+    pogoda,
+    // Generowanie obrazu: Nano Banana 2 przez OpenRouter. Do modelu wraca tylko krótki tekst.
+    wygenerujObraz: createImageTool(async (opis) => {
+      const result = await generateImage({ model: openrouter.imageModel(IMAGE_MODEL_ID), prompt: opis });
+      return {
+        image: `data:${result.image.mediaType};base64,${result.image.base64}`,
+        modelId: result.calls[0]?.response.modelId ?? null,
+      };
+    }),
+  };
+
+  // Model nie ma zegara, więc podajemy mu dzisiejszą datę (czas polski).
+  const today = new Intl.DateTimeFormat("pl-PL", {
+    dateStyle: "full",
+    timeZone: "Europe/Warsaw",
+  }).format(new Date());
+
+  // Cała dotychczasowa rozmowa idzie do modelu, więc zna poprzednie wiadomości.
+  // `tools` jest potrzebne, żeby wyniki narzędzi z historii przeszły przez toModelOutput.
+  const result = streamText({
+    model: openrouter(config.modelId),
+    instructions: buildSystemPrompt(today),
+    messages: await convertToModelMessages(messages, { tools }),
+    tools,
+    // Model może wykonać kilka kroków: użyć narzędzi, przeczytać wyniki i odpowiedzieć.
+    stopWhen: isStepCount(5),
+    // TYMCZASOWO (diagnoza): w logach Vercel widać, których narzędzi użył model.
+    // Bez treści rozmowy i bez sekretów.
+    onEnd: (event) => {
+      console.log(
+        "[agent debug]",
+        JSON.stringify({
+          model: event.model.modelId,
+          lastStep: event.stepNumber,
+          finishReason: event.finishReason,
+          toolCalls: event.toolCalls.map((call) => call.toolName),
+          sources: event.sources.length,
+          contentTypes: event.content.map((part) => part.type),
+        }),
+      );
+    },
+  });
+
+  return createUIMessageStreamResponse({
+    stream: toUIMessageStream({
+      stream: result.stream,
+      // Źródła z wyszukiwania trafiają do przeglądarki jako części "source-url".
+      sendSources: true,
+      // Identyfikator modelu, który naprawdę odpowiedział, i czas pobrania źródeł.
+      messageMetadata: ({ part }) => {
+        if (part.type === "finish-step") return { modelId: part.response.modelId };
+        if (part.type === "finish") return { fetchedAt: Date.now() };
+        return undefined;
+      },
+      onError: (error) => {
+        console.error(error);
+        return "Model nie odpowiedział. Sprawdź klucz, nazwę modelu i środki na koncie OpenRouter.";
+      },
+    }),
+  });
+}
