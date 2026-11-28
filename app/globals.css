@@ -109,6 +109,30 @@ h1 {
   background: #f3f4f6;
 }
 
+/* Odpowiedź chatbota w Markdown: zwykłe zawijanie zamiast pre-wrap. */
+.markdown {
+  white-space: normal;
+}
+
+.markdown p {
+  margin: 4px 0;
+}
+
+.markdown ul,
+.markdown ol {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+
+.markdown li {
+  margin: 2px 0;
+}
+
+.markdown a {
+  color: #1d4ed8;
+  overflow-wrap: anywhere;
+}
+
 /* Etykiety użytych narzędzi nad odpowiedzią chatbota. */
 .tool-labels {
   display: flex;

@@ -3,6 +3,7 @@
 import { useChat } from "@ai-sdk/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import ReactMarkdown from "react-markdown";
 import Analysis from "./Analysis";
 import { TOOL_LABELS, usedToolNames } from "@/lib/tool-labels";
 
@@ -13,6 +14,12 @@ const fetchedAtFormat = new Intl.DateTimeFormat("pl-PL", {
   timeStyle: "short",
   timeZone: "Europe/Warsaw",
 });
+
+// Linki w odpowiedziach otwierają się w nowej karcie.
+// `node` to wewnętrzne pole react-markdown, nie trafia do HTML.
+function ExternalLink({ node: _node, ...props }: React.ComponentProps<"a"> & { node?: unknown }) {
+  return <a {...props} target="_blank" rel="noopener noreferrer" />;
+}
 
 // Lista „Źródła” pod odpowiedzią: tytuł, klikalny link i czas pobrania.
 function Sources({ sources, fetchedAt }: { sources: SourcePart[]; fetchedAt?: number }) {
@@ -107,9 +114,18 @@ export default function Chat() {
                     ))}
                   </div>
                 )}
-                {message.parts.map((part, i) =>
-                  part.type === "text" ? <p key={`${message.id}-${i}`}>{part.text}</p> : null,
-                )}
+                {message.parts.map((part, i) => {
+                  if (part.type !== "text") return null;
+                  // Odpowiedzi modelu w Markdown (pogrubienia, listy). Surowy HTML nie jest
+                  // wyświetlany, więc model nie wstrzyknie na stronę własnego kodu.
+                  return message.role === "assistant" ? (
+                    <div key={`${message.id}-${i}`} className="markdown">
+                      <ReactMarkdown components={{ a: ExternalLink }}>{part.text}</ReactMarkdown>
+                    </div>
+                  ) : (
+                    <p key={`${message.id}-${i}`}>{part.text}</p>
+                  );
+                })}
                 {sources.length > 0 && <Sources sources={sources} fetchedAt={fetchedAt} />}
               </div>
             );
