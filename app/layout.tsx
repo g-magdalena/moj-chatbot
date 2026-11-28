@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
+// Stały skrypt bez danych od użytkownika: czyta tylko „light” albo „dark” z localStorage.
+const THEME_INIT_SCRIPT = `try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
+
 export const metadata: Metadata = {
   title: "Mój chatbot",
 };
@@ -11,7 +14,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="pl">
+    // suppressHydrationWarning: skrypt poniżej ustawia data-theme przed Reactem.
+    <html lang="pl" suppressHydrationWarning>
+      <head>
+        {/* Zapisany wybór trybu ustawiamy przed pierwszym rysowaniem strony,
+            żeby nie mignęła w złym kolorze. Bez wyboru działa ustawienie systemu (CSS). */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body>{children}</body>
     </html>
   );

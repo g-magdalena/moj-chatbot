@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import ThemeToggle from "./ThemeToggle";
 
 export default function LoginForm() {
   const [password, setPassword] = useState("");
@@ -38,14 +39,17 @@ export default function LoginForm() {
   return (
     <main className="login">
       <div className="login-card">
-      <div className="brand">
-        <span className="brand-mark" aria-hidden="true">
-          SN
-        </span>
-        <div>
-          <h1>Mój chatbot</h1>
-          <p className="tagline">Asystent Studio Nova</p>
+      <div className="top login-top">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            SN
+          </span>
+          <div>
+            <h1>Mój chatbot</h1>
+            <p className="tagline">Asystent Studio Nova</p>
+          </div>
         </div>
+        <ThemeToggle />
       </div>
       <p className="login-hint">Wpisz hasło, żeby rozpocząć rozmowę.</p>
       <form className="composer" onSubmit={handleSubmit}>

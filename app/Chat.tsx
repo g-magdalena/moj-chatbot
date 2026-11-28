@@ -15,6 +15,7 @@ import {
   validateImageFile,
 } from "@/lib/images";
 import Analysis from "./Analysis";
+import ThemeToggle from "./ThemeToggle";
 import { TOOL_LABELS, usedToolNames } from "@/lib/tool-labels";
 
 type SourcePart = { type: "source-url"; sourceId: string; url: string; title?: string };
@@ -197,9 +198,12 @@ export default function Chat() {
             <p className="tagline">Asystent Studio Nova: szkice odpowiedzi, pogoda, święta, wyszukiwanie i obrazy</p>
           </div>
         </div>
-        <button type="button" className="secondary" onClick={handleLogout}>
-          Wyjdź
-        </button>
+        <div className="top-actions">
+          <ThemeToggle />
+          <button type="button" className="secondary" onClick={handleLogout}>
+            Wyjdź
+          </button>
+        </div>
       </header>
 
       <nav className="tabs" aria-label="Tryb">
