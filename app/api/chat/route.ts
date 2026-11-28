@@ -11,6 +11,7 @@ import { cookies } from "next/headers";
 import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
 import { buildSystemPrompt, onlyConversationMessages } from "@/lib/studio-nova";
 import { aktualnyCzas, pogoda } from "@/lib/tools";
+import { onlySafeImageParts } from "@/lib/images";
 
 export async function POST(req: Request) {
   // Najpierw sesja. Bez niej kończymy tutaj i model nie jest wywoływany.
@@ -33,7 +34,8 @@ export async function POST(req: Request) {
   }
 
   const body = await req.json();
-  const messages = onlyConversationMessages<UIMessage>(body?.messages);
+  // Tylko role user/assistant i tylko zdjęcia JPG/PNG/WEBP przesłane jako dane.
+  const messages = onlySafeImageParts(onlyConversationMessages<UIMessage>(body?.messages));
 
   const openrouter = createOpenRouter({ apiKey });
 
@@ -85,7 +87,12 @@ export async function POST(req: Request) {
       // Źródła z wyszukiwania trafiają do przeglądarki jako części "source-url".
       sendSources: true,
       // Czas zakończenia odpowiedzi = moment pobrania źródeł, pokazywany pod listą.
-      messageMetadata: ({ part }) => (part.type === "finish" ? { fetchedAt: Date.now() } : undefined),
+      // Identyfikator modelu, który naprawdę odpowiedział (OpenRouter podaje go w odpowiedzi).
+      messageMetadata: ({ part }) => {
+        if (part.type === "finish-step") return { modelId: part.response.modelId };
+        if (part.type === "finish") return { fetchedAt: Date.now() };
+        return undefined;
+      },
       onError: (error) => {
         console.error(error);
         return "Model nie odpowiedział. Sprawdź klucz, nazwę modelu i środki na koncie OpenRouter.";
