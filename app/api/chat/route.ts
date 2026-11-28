@@ -51,10 +51,27 @@ export async function POST(req: Request) {
     tools: {
       // Gotowe narzędzie OpenRouter: wyszukiwanie wykonuje serwer OpenRouter,
       // a "native" oznacza wyszukiwarkę Google dla modeli Gemini.
-      web_search: openrouter.tools.webSearch({ maxResults: 3, engine: "native" }),
+      // "auto": OpenRouter sam dobiera wyszukiwarkę i zwraca cytowania z linkami.
+      // Przy "native" odpowiedź przychodziła bez listy źródeł.
+      web_search: openrouter.tools.webSearch({ maxResults: 3, engine: "auto" }),
     },
     // Model może wykonać kilka kroków: wyszukać, przeczytać wyniki i odpowiedzieć.
     stopWhen: isStepCount(5),
+    // TYMCZASOWO (diagnoza źródeł): w logach Vercel widać, czy model szukał i ile źródeł przyszło.
+    // Bez treści rozmowy i bez sekretów. Do usunięcia, gdy lista „Źródła” zadziała.
+    onEnd: (event) => {
+      console.log(
+        "[web_search debug]",
+        JSON.stringify({
+          model: event.model.modelId,
+          lastStep: event.stepNumber,
+          finishReason: event.finishReason,
+          toolCalls: event.toolCalls.map((call) => call.toolName),
+          sources: event.sources.length,
+          contentTypes: event.content.map((part) => part.type),
+        }),
+      );
+    },
   });
 
   return createUIMessageStreamResponse({
