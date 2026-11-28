@@ -165,7 +165,8 @@ export default function Chat() {
   // Przycisk „Wygeneruj obraz” to skrót: wysyła do agenta prośbę o obraz,
   // a agent sam używa narzędzia wygenerujObraz.
   function handleGenerate() {
-    const prompt = input.trim();
+    // Gdy ktoś sam wpisał „Wygeneruj obraz: …”, nie doklejamy tego drugi raz.
+    const prompt = input.trim().replace(/^wygeneruj obraz\s*:?\s*/i, "");
     if (!prompt || isBusy) return;
     send({ text: `Wygeneruj obraz: ${prompt}` });
     setInput("");
