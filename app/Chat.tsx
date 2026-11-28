@@ -126,6 +126,12 @@ export default function Chat() {
       (part) => part.type === "tool-wygenerujObraz" && (part.state === "input-streaming" || part.state === "input-available"),
     );
 
+  // „Agent pisze…”: od wysłania wiadomości, aż pojawi się tekst odpowiedzi
+  // (także wtedy, gdy agent na razie tylko używa narzędzi).
+  const lastHasText =
+    lastMessage?.role === "assistant" && lastMessage.parts.some((part) => part.type === "text" && part.text.trim() !== "");
+  const isWaitingForText = status === "submitted" || (status === "streaming" && !lastHasText);
+
   function send(message: Parameters<typeof sendMessage>[0]) {
     if (isBusy || sendingRef.current) return;
     sendingRef.current = true;
@@ -182,7 +188,15 @@ export default function Chat() {
   return (
     <main className="chat">
       <header className="top">
-        <h1>Mój chatbot</h1>
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            SN
+          </span>
+          <div>
+            <h1>Mój chatbot</h1>
+            <p className="tagline">Asystent Studio Nova: szkice odpowiedzi, pogoda, święta, wyszukiwanie i obrazy</p>
+          </div>
+        </div>
         <button type="button" className="secondary" onClick={handleLogout}>
           Wyjdź
         </button>
@@ -270,7 +284,16 @@ export default function Chat() {
             );
           })}
 
-          {status === "submitted" && <p className="status">Chatbot myśli…</p>}
+          {isWaitingForText && (
+            <p className="typing" role="status">
+              <span className="typing-dots" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+              Agent pisze…
+            </p>
+          )}
 
           {error && (
             <p className="error" role="alert">
@@ -279,6 +302,8 @@ export default function Chat() {
           )}
         </section>
 
+        {/* Pole wiadomości i przyciski przyklejone do dołu ekranu. */}
+        <div className="dock">
         {photo && (
           <div className="attachment">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -349,6 +374,7 @@ export default function Chat() {
               {suggestion}
             </button>
           ))}
+        </div>
         </div>
       </div>
     </main>

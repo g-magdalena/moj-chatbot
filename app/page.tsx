@@ -7,12 +7,14 @@ import LoginForm from "./LoginForm";
 export default async function Home() {
   if (!isAuthConfigured()) {
     return (
-      <main className="chat login">
-        <h1>Mój chatbot</h1>
-        <p className="error" role="alert">
-          Dostęp zablokowany: na serwerze brakuje CHAT_PASSWORD lub SESSION_SECRET.
-          Uzupełnij je w .env.local i uruchom serwer ponownie.
-        </p>
+      <main className="login">
+        <div className="login-card">
+          <h1>Mój chatbot</h1>
+          <p className="error" role="alert">
+            Dostęp zablokowany: na serwerze brakuje CHAT_PASSWORD lub SESSION_SECRET.
+            Uzupełnij je w .env.local i uruchom serwer ponownie.
+          </p>
+        </div>
       </main>
     );
   }

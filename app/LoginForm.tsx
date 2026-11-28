@@ -36,8 +36,18 @@ export default function LoginForm() {
   }
 
   return (
-    <main className="chat login">
-      <h1>Mój chatbot</h1>
+    <main className="login">
+      <div className="login-card">
+      <div className="brand">
+        <span className="brand-mark" aria-hidden="true">
+          SN
+        </span>
+        <div>
+          <h1>Mój chatbot</h1>
+          <p className="tagline">Asystent Studio Nova</p>
+        </div>
+      </div>
+      <p className="login-hint">Wpisz hasło, żeby rozpocząć rozmowę.</p>
       <form className="composer" onSubmit={handleSubmit}>
         <input
           type="password"
@@ -56,6 +66,7 @@ export default function LoginForm() {
           {error}
         </p>
       )}
+      </div>
     </main>
   );
 }
