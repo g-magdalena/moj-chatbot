@@ -8,6 +8,21 @@ export const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as 
 export const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // 4 MB
 export const MAX_IMAGE_PROMPT = 500;
 
+// Podpowiedzi opisów obrazu pod polem wiadomości, dopasowane do Studio Nova
+// (konsultacje online). Kliknięcie wpisuje opis do pola, nie wysyła go od razu.
+export const IMAGE_PROMPT_SUGGESTIONS = [
+  "Grafika na post: konsultacja online przy laptopie, spokojne biuro, ciepłe kolory, napis „Studio Nova”",
+  "Baner promocyjny: „Konsultacja online 45 minut”, minimalistyczny styl, granat i złoto",
+  "Ikona do strony: dymek rozmowy i zegar, płaski styl, dwa kolory, białe tło",
+] as const;
+
+// Nazwa pliku do pobrania na podstawie typu obrazu, np. studio-nova-obraz.png.
+export function downloadFilename(dataUrl: string, base = "studio-nova-obraz"): string {
+  const type = /^data:image\/([a-z0-9.+-]+);/i.exec(dataUrl)?.[1]?.toLowerCase();
+  const ext = type === "jpeg" ? "jpg" : type && /^(png|jpg|webp|gif)$/.test(type) ? type : "png";
+  return `${base}.${ext}`;
+}
+
 // Sprawdzenie pliku po stronie przeglądarki, zanim cokolwiek zostanie wysłane.
 export function validateImageFile(file: { type: string; size: number }): string | null {
   if (!(ALLOWED_IMAGE_TYPES as readonly string[]).includes(file.type)) {

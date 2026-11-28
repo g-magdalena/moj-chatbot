@@ -5,7 +5,12 @@ import { useRouter } from "next/navigation";
 import { Fragment, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { type PreparedImage, prepareImage } from "@/lib/image-client";
-import { MAX_IMAGE_PROMPT, validateImageFile } from "@/lib/images";
+import {
+  IMAGE_PROMPT_SUGGESTIONS,
+  MAX_IMAGE_PROMPT,
+  downloadFilename,
+  validateImageFile,
+} from "@/lib/images";
 import Analysis from "./Analysis";
 import { TOOL_LABELS, usedToolNames } from "@/lib/tool-labels";
 
@@ -48,7 +53,12 @@ function GeneratedImage({ item }: { item: GeneratedItem }) {
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="generated" src={item.image} alt={item.prompt} />
-            {item.modelId && <p className="model-id">model: {item.modelId}</p>}
+            <div className="image-footer">
+              <a className="download" href={item.image} download={downloadFilename(item.image)}>
+                Pobierz
+              </a>
+              {item.modelId && <span className="model-id">model: {item.modelId}</span>}
+            </div>
           </>
         )}
       </div>
@@ -93,6 +103,7 @@ export default function Chat() {
   const [photoError, setPhotoError] = useState("");
   const [generated, setGenerated] = useState<GeneratedItem[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
+  const generatingRef = useRef(false);
 
   const isGenerating = generated.some((item) => item.status === "loading");
   const isBusy = status === "submitted" || status === "streaming" || isGenerating;
@@ -130,7 +141,10 @@ export default function Chat() {
 
   async function handleGenerate() {
     const prompt = input.trim();
-    if (!prompt || isBusy) return;
+    // Ref działa od razu, jeszcze przed odświeżeniem przycisku, więc szybkie
+    // podwójne kliknięcie nie wyśle dwóch zleceń.
+    if (!prompt || isBusy || generatingRef.current) return;
+    generatingRef.current = true;
     const id = crypto.randomUUID();
     // Obraz pojawia się w rozmowie za ostatnią wiadomością w chwili zlecenia.
     setGenerated((items) => [...items, { id, prompt, afterIndex: messages.length, status: "loading" }]);
@@ -151,6 +165,8 @@ export default function Chat() {
       update({ status: "done", image: data.image, modelId: data.modelId });
     } catch {
       update({ status: "error", error: "Brak połączenia z serwerem. Spróbuj ponownie." });
+    } finally {
+      generatingRef.current = false;
     }
   }
 
@@ -306,6 +322,24 @@ export default function Chat() {
           >
             {isGenerating ? "Generuję obraz…" : "Wygeneruj obraz"}
           </button>
+        </div>
+
+        <div className="suggestions" aria-label="Podpowiedzi opisów obrazu">
+          <span className="suggestions-label">Podpowiedzi obrazów:</span>
+          {IMAGE_PROMPT_SUGGESTIONS.map((suggestion) => (
+            <button
+              key={suggestion}
+              type="button"
+              className="suggestion"
+              disabled={isBusy}
+              onClick={() => {
+                setPhoto(null); // obraz generujemy z samego opisu, bez załączonego zdjęcia
+                setInput(suggestion);
+              }}
+            >
+              {suggestion}
+            </button>
+          ))}
         </div>
       </div>
     </main>

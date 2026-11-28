@@ -71,6 +71,11 @@ h1 {
   cursor: pointer;
 }
 
+.secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .login {
   min-height: auto;
   max-width: 420px;
@@ -170,6 +175,61 @@ h1 {
   align-items: center;
   gap: 10px;
   margin-top: 12px;
+}
+
+.image-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.image-footer .model-id {
+  margin: 0;
+}
+
+.download {
+  display: inline-block;
+  padding: 4px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  color: #111827;
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.download:hover {
+  background: #f9fafb;
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.suggestions-label {
+  color: #6b7280;
+  font-size: 0.8rem;
+}
+
+.suggestion {
+  padding: 4px 10px;
+  border: 1px solid #c7d2fe;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #3730a3;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.suggestion:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .composer-actions {

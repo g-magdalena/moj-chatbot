@@ -4,7 +4,29 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { APICallError, NoImageGeneratedError } from "ai";
-import { describeImageError, onlySafeImageParts, readImagePrompt, validateImageFile } from "./images.ts";
+import {
+  IMAGE_PROMPT_SUGGESTIONS,
+  MAX_IMAGE_PROMPT,
+  describeImageError,
+  downloadFilename,
+  onlySafeImageParts,
+  readImagePrompt,
+  validateImageFile,
+} from "./images.ts";
+
+test("podpowiedzi: są trzy i każda mieści się w limicie opisu obrazu", () => {
+  assert.equal(IMAGE_PROMPT_SUGGESTIONS.length, 3);
+  for (const suggestion of IMAGE_PROMPT_SUGGESTIONS) {
+    assert.ok(suggestion.length <= MAX_IMAGE_PROMPT, suggestion);
+  }
+});
+
+test("pobieranie: nazwa pliku ma rozszerzenie zgodne z typem obrazu", () => {
+  assert.equal(downloadFilename("data:image/png;base64,AAA"), "studio-nova-obraz.png");
+  assert.equal(downloadFilename("data:image/jpeg;base64,AAA"), "studio-nova-obraz.jpg");
+  assert.equal(downloadFilename("data:image/webp;base64,AAA"), "studio-nova-obraz.webp");
+  assert.equal(downloadFilename("data:image/svg+xml;base64,AAA"), "studio-nova-obraz.png");
+});
 
 const MB = 1024 * 1024;
 const JPEG_DATA = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
