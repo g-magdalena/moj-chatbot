@@ -3,9 +3,17 @@
 
 export const TOOL_LABELS: Record<string, string> = {
   web_search: "🔎 wyszukiwanie",
-  aktualnyCzas: "🕒 aktualnyCzas",
   pogoda: "🌤️ pogoda",
+  waluty: "💱 waluty",
+  swieta: "🎄 święta",
+  wikipedia: "📖 Wikipedia",
+  kalkulator: "🧮 kalkulator",
+  czas: "🕒 czas",
+  notatki: "📝 notatki",
+  diagnostyka: "🩺 diagnostyka",
   wygenerujObraz: "🎨 obraz",
+  // Nazwy z lekcji 3 — zostają dla starszych rozmów w otwartej karcie.
+  aktualnyCzas: "🕒 czas",
   swietaWPolsce: "🎄 święta",
 };
 

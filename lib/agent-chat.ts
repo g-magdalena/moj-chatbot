@@ -12,7 +12,16 @@ import { MAX_AGENT_STEPS, isStepLimitReached } from "./agent-request.ts";
 import { IMAGE_MODEL_ID, onlySafeImageParts } from "./images.ts";
 import { createImageTool } from "./image-tool.ts";
 import { buildSystemPrompt, onlyConversationMessages } from "./studio-nova.ts";
-import { aktualnyCzas, pogoda, swietaWPolsce } from "./tools.ts";
+import {
+  createDiagnosticsTool,
+  czas,
+  kalkulator,
+  notatki,
+  pogoda,
+  swieta,
+  waluty,
+  wikipedia,
+} from "./tools.ts";
 
 // Tryb "chat" agenta: rozmowa ze streamingiem i narzędziami.
 // Sesję i konfigurację sprawdza endpoint, zanim wywoła tę funkcję.
@@ -28,12 +37,19 @@ export async function handleChat(body: unknown, config: { apiKey: string; modelI
     // Gotowe narzędzie OpenRouter: wyszukiwanie wykonuje serwer OpenRouter.
     // "auto": OpenRouter sam dobiera wyszukiwarkę i zwraca cytowania z linkami.
     web_search: openrouter.tools.webSearch({ maxResults: 3, engine: "auto" }),
-    // Nasza własna funkcja (function calling): data, dzień tygodnia i godzina w Polsce.
-    aktualnyCzas,
-    // Pogoda z darmowego API Open-Meteo (bez klucza).
-    pogoda,
-    // Dni ustawowo wolne w Polsce z darmowego API Nager.Date (bez klucza).
-    swietaWPolsce,
+    // Osiem własnych narzędzi (lekcja 4): dane z darmowych API bez klucza.
+    pogoda, // Open-Meteo
+    waluty, // NBP
+    swieta, // Nager.Date
+    wikipedia, // polska Wikipedia
+    kalkulator, // obliczenia bez wykonywania kodu
+    czas, // dowolna strefa czasowa
+    notatki, // w pamięci serwera
+    diagnostyka: createDiagnosticsTool({
+      modelId: config.modelId,
+      toolNames: (): string[] => Object.keys(tools),
+      stepLimit: MAX_AGENT_STEPS,
+    }),
     // Generowanie obrazu: Nano Banana 2 przez OpenRouter. Do modelu wraca tylko krótki tekst.
     wygenerujObraz: createImageTool(async (opis) => {
       const result = await generateImage({ model: openrouter.imageModel(IMAGE_MODEL_ID), prompt: opis });

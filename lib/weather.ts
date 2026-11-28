@@ -1,12 +1,13 @@
-// Narzędzie „pogoda” (lekcja 3, warsztat 1, poziom dla szybkich).
-// Dane z darmowego API Open-Meteo, bez klucza:
-// 1) geocoding-api.open-meteo.com zamienia nazwę miasta na współrzędne,
-// 2) api.open-meteo.com/v1/forecast zwraca pogodę dla tych współrzędnych.
+// Narzędzie „pogoda” (lekcja 3 i 4). Dane z darmowego API Open-Meteo, bez klucza:
+// 1) geocoding-api.open-meteo.com zamienia nazwę miasta na współrzędne, kraj i strefę czasową,
+// 2) api.open-meteo.com/v1/forecast zwraca pogodę: na kilka dni (forecast_days)
+//    albo na konkretny dzień (start_date = end_date, najdalej ok. 16 dni naprzód).
+
+import { type FetchLike, getJson } from "./http.ts";
 
 const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search";
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 const TIME_ZONE = "Europe/Warsaw";
-const TIMEOUT_MS = 8000;
 
 // Kody pogody WMO z dokumentacji Open-Meteo, przetłumaczone na polski.
 const WMO_CODES: Record<number, string> = {
@@ -45,7 +46,15 @@ export function describeWeatherCode(code: number): string {
   return WMO_CODES[code] ?? `nieznany kod pogody (${code})`;
 }
 
-type Place = { name: string; country?: string; admin1?: string; latitude: number; longitude: number };
+export type Place = {
+  name: string;
+  country?: string;
+  country_code?: string;
+  admin1?: string;
+  latitude: number;
+  longitude: number;
+  timezone?: string;
+};
 
 type ForecastResponse = {
   current?: { time: string; temperature_2m: number; weather_code: number; wind_speed_10m: number };
@@ -61,6 +70,8 @@ type ForecastResponse = {
 export type WeatherResult =
   | {
       miejsce: string;
+      kodKraju: string | null;
+      strefaCzasowa: string;
       teraz: { godzina: string; temperatura_C: number; opis: string; wiatr_kmh: number } | null;
       prognoza: { data: string; opis: string; temp_min_C: number; temp_max_C: number; szansa_opadow_proc: number | null }[];
       pobrano: string;
@@ -84,6 +95,8 @@ export function summarizeWeather(place: Place, data: ForecastResponse, fetchedAt
   const current = data.current;
   return {
     miejsce: [place.name, place.admin1, place.country].filter(Boolean).join(", "),
+    kodKraju: place.country_code ?? null,
+    strefaCzasowa: place.timezone ?? TIME_ZONE,
     teraz: current
       ? {
           godzina: current.time.replace("T", " "),
@@ -102,49 +115,65 @@ export function summarizeWeather(place: Place, data: ForecastResponse, fetchedAt
   };
 }
 
-type FetchLike = (url: string, init?: { signal?: AbortSignal }) => Promise<Response>;
+const OFFLINE = "Serwis pogodowy Open-Meteo nie odpowiada. Spróbuj ponownie za chwilę.";
 
-async function getJson(url: URL, fetchImpl: FetchLike): Promise<unknown> {
-  const response = await fetchImpl(url.toString(), { signal: AbortSignal.timeout(TIMEOUT_MS) });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return response.json();
+// Zamiana nazwy miasta na współrzędne, kraj i strefę czasową (geocoding Open-Meteo).
+// Używana też przez dashboard.
+export async function findPlace(
+  miasto: string,
+  fetchImpl: FetchLike = fetch,
+): Promise<{ place: Place } | { blad: string }> {
+  const city = miasto.trim();
+  if (!city) return { blad: "Nie podano miasta. Zapytaj użytkownika, dla jakiego miejsca sprawdzić dane." };
+  const params = new URLSearchParams({ name: city, count: "1", language: "pl", format: "json" });
+  const geo = await getJson(`${GEOCODING_URL}?${params}`, fetchImpl);
+  if (!geo.ok || geo.status !== 200) return { blad: OFFLINE };
+  const place = (geo.body as { results?: Place[] } | null)?.results?.[0];
+  if (!place) return { blad: `Nie znaleziono miejscowości „${city}”. Poproś o dokładniejszą nazwę.` };
+  return { place };
 }
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
 // Każdy problem kończy się czytelnym komunikatem dla modelu, a nie błędem aplikacji.
+// `data` (RRRR-MM-DD) to prognoza na konkretny dzień; bez niej — `dni` dni od dziś.
 export async function getWeather(
-  { miasto, dni = 3 }: { miasto: string; dni?: number },
+  { miasto, dni = 3, data }: { miasto: string; dni?: number; data?: string },
   fetchImpl: FetchLike = fetch,
   now: () => Date = () => new Date(),
 ): Promise<WeatherResult> {
-  const city = miasto.trim();
-  if (!city) return { blad: "Nie podano miasta. Zapytaj użytkownika, dla jakiego miejsca sprawdzić pogodę." };
-  const days = Math.min(Math.max(Math.round(dni), 1), 7);
-
-  let place: Place | undefined;
-  try {
-    const url = new URL(GEOCODING_URL);
-    url.search = new URLSearchParams({ name: city, count: "1", language: "pl", format: "json" }).toString();
-    const geo = (await getJson(url, fetchImpl)) as { results?: Place[] };
-    place = geo.results?.[0];
-  } catch {
-    return { blad: "Serwis pogodowy Open-Meteo nie odpowiada. Spróbuj ponownie za chwilę." };
+  if (data !== undefined && (!ISO_DATE.test(data) || Number.isNaN(Date.parse(data)))) {
+    return { blad: "Podaj datę w formacie RRRR-MM-DD, np. 2026-12-05." };
   }
-  if (!place) return { blad: `Nie znaleziono miejscowości „${city}”. Poproś o dokładniejszą nazwę.` };
 
-  try {
-    const url = new URL(FORECAST_URL);
-    url.search = new URLSearchParams({
-      latitude: String(place.latitude),
-      longitude: String(place.longitude),
-      current: "temperature_2m,weather_code,wind_speed_10m",
-      daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
-      timezone: TIME_ZONE,
-      forecast_days: String(days),
-    }).toString();
-    const data = (await getJson(url, fetchImpl)) as ForecastResponse & { error?: boolean };
-    if (data.error) return { blad: "Serwis pogodowy Open-Meteo odrzucił zapytanie. Spróbuj ponownie później." };
-    return summarizeWeather(place, data, now());
-  } catch {
-    return { blad: "Serwis pogodowy Open-Meteo nie odpowiada. Spróbuj ponownie za chwilę." };
+  const found = await findPlace(miasto, fetchImpl);
+  if ("blad" in found) return found;
+  const { place } = found;
+
+  const params = new URLSearchParams({
+    latitude: String(place.latitude),
+    longitude: String(place.longitude),
+    current: "temperature_2m,weather_code,wind_speed_10m",
+    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+    // Daty i godziny w czasie lokalnym miejsca, o które pytamy.
+    timezone: place.timezone ?? TIME_ZONE,
+  });
+  if (data) {
+    params.set("start_date", data);
+    params.set("end_date", data);
+  } else {
+    params.set("forecast_days", String(Math.min(Math.max(Math.round(dni), 1), 7)));
   }
+
+  const forecast = await getJson(`${FORECAST_URL}?${params}`, fetchImpl);
+  if (!forecast.ok) return { blad: OFFLINE };
+  const body = forecast.body as (ForecastResponse & { error?: boolean; reason?: string }) | null;
+  // Open-Meteo zwraca błąd 400 z polem reason, gdy data jest poza zakresem prognozy (ok. 16 dni).
+  if (body?.error || forecast.status === 400) {
+    return data
+      ? { blad: `Prognoza na ${data} nie jest jeszcze dostępna. Open-Meteo podaje ją na najbliższe 16 dni.` }
+      : { blad: "Serwis pogodowy Open-Meteo odrzucił zapytanie. Spróbuj ponownie później." };
+  }
+  if (forecast.status !== 200 || !body) return { blad: OFFLINE };
+  return summarizeWeather(place, body, now());
 }

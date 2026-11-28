@@ -1,39 +1,89 @@
-// Testy własnych narzędzi i etykiet na danych lokalnych. Nie wywołują modelu.
+// Testy narzędzia „czas”, diagnostyki i etykiet na danych lokalnych. Nie wywołują modelu.
 // Uruchom: npm test
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { getTimeInZone } from "./time.ts";
 import { usedToolNames } from "./tool-labels.ts";
-import { getCurrentTime } from "./tools.ts";
+import { diagnose } from "./tools.ts";
 
-test("aktualnyCzas: data, dzień tygodnia i godzina w strefie Europe/Warsaw", () => {
-  // 28.11.2026, 13:27 UTC = 14:27 w Polsce (czas zimowy, UTC+1).
-  const result = getCurrentTime(new Date("2026-11-28T13:27:00Z"));
-  assert.deepEqual(result, {
-    data: "2026-11-28",
-    dzienTygodnia: "sobota",
-    godzina: "14:27",
-    strefaCzasowa: "Europe/Warsaw",
-  });
+const WINTER = new Date("2026-11-28T13:27:00Z"); // 14:27 w Polsce (UTC+1)
+const SUMMER = new Date("2026-07-15T10:00:00Z"); // 12:00 w Polsce (UTC+2)
+
+test("czas: bez strefy zwraca czas w Polsce", () => {
+  const result = getTimeInZone({}, WINTER);
+
+  assert.ok(!("blad" in result));
+  assert.equal(result.strefaCzasowa, "Europe/Warsaw");
+  assert.equal(result.data, "2026-11-28");
+  assert.equal(result.dzienTygodnia, "sobota");
+  assert.equal(result.godzina, "14:27");
+  assert.equal(result.roznicaWzgledemPolski, "ta sama godzina co w Polsce");
 });
 
-test("aktualnyCzas: po północy w Polsce jest już następny dzień", () => {
-  // 23:30 UTC 31 grudnia = 00:30 1 stycznia w Polsce.
-  const result = getCurrentTime(new Date("2026-12-31T23:30:00Z"));
+test("czas: Lizbona jest godzinę wcześniej niż Polska", () => {
+  const result = getTimeInZone({ strefa: "Europe/Lisbon" }, WINTER);
+
+  assert.ok(!("blad" in result));
+  assert.equal(result.godzina, "13:27");
+  assert.equal(result.przesuniecieUTC, "UTC+00:00");
+  assert.equal(result.roznicaGodzin, -1);
+  assert.equal(result.roznicaWzgledemPolski, "1 h wcześniej niż w Polsce");
+});
+
+test("czas: Nowy Jork latem jest 6 h wcześniej, Tokio zimą 8 h później", () => {
+  const ny = getTimeInZone({ strefa: "America/New_York" }, SUMMER);
+  const tokyo = getTimeInZone({ strefa: "Asia/Tokyo" }, WINTER);
+
+  assert.ok(!("blad" in ny) && ny.roznicaGodzin === -6);
+  assert.ok(!("blad" in tokyo) && tokyo.roznicaGodzin === 8);
+});
+
+test("czas: po północy w danej strefie jest już następny dzień", () => {
+  const result = getTimeInZone({ strefa: "Europe/Warsaw" }, new Date("2026-12-31T23:30:00Z"));
+
+  assert.ok(!("blad" in result));
   assert.equal(result.data, "2027-01-01");
   assert.equal(result.dzienTygodnia, "piątek");
+});
+
+test("czas: nieznana strefa daje czytelny komunikat", () => {
+  const result = getTimeInZone({ strefa: "Europe/Atlantyda" }, WINTER);
+
+  assert.ok("blad" in result && result.blad.includes("Nieznana strefa czasowa"));
+});
+
+test("diagnostyka: pokazuje tylko tak/nie dla zmiennych, nigdy ich wartości", () => {
+  const env = { OPENROUTER_API_KEY: "sk-or-TAJNE", OPENROUTER_MODEL: "google/gemini-3.8-flash", CHAT_PASSWORD: "haslo123" };
+
+  const result = diagnose({ modelId: "google/gemini-3.8-flash", toolNames: ["pogoda", "waluty"], stepLimit: 5 }, env, WINTER);
+
+  assert.deepEqual(result.zmienneUstawione, {
+    OPENROUTER_API_KEY: "tak",
+    OPENROUTER_MODEL: "tak",
+    CHAT_PASSWORD: "tak",
+    SESSION_SECRET: "nie",
+  });
+  assert.equal(result.gotowe, false);
+  assert.equal(result.podsumowanie, "Brakuje ustawień: SESSION_SECRET.");
+  assert.equal(result.limitKrokow, 5);
+  assert.equal(result.liczbaNarzedzi, 2);
+  const text = JSON.stringify(result);
+  assert.ok(!text.includes("sk-or-TAJNE") && !text.includes("haslo123"), "wartości sekretów nie trafiają do wyniku");
 });
 
 test("etykiety: kolejność użycia, bez powtórzeń, wyszukiwanie rozpoznane po źródłach", () => {
   const parts = [
     { type: "step-start" },
-    { type: "tool-aktualnyCzas" },
+    { type: "tool-czas" },
     { type: "text" },
     { type: "source-url" },
     { type: "source-url" },
-    { type: "tool-aktualnyCzas" },
+    { type: "tool-czas" },
+    { type: "tool-waluty" },
   ];
-  assert.deepEqual(usedToolNames(parts), ["aktualnyCzas", "web_search"]);
+
+  assert.deepEqual(usedToolNames(parts), ["czas", "web_search", "waluty"]);
 });
 
 test("etykiety: odpowiedź bez narzędzi nie ma etykiet", () => {

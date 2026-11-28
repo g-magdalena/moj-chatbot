@@ -30,17 +30,47 @@ test("święta: grudzień zwraca tylko grudniowe dni wolne z polską nazwą i dn
   const result = await getHolidays({ rok: 2026, miesiac: 12 }, fakeApi(API_2026), () => FETCHED_AT);
 
   assert.deepEqual(result, {
+    kraj: "PL",
     rok: 2026,
     miesiac: 12,
     swieta: [
-      { data: "2026-12-24", nazwa: "Wigilia Bożego Narodzenia", dzienTygodnia: "czwartek" },
-      { data: "2026-12-25", nazwa: "Boże Narodzenie", dzienTygodnia: "piątek" },
-      { data: "2026-12-26", nazwa: "Drugi Dzień Bożego Narodzenia", dzienTygodnia: "sobota" },
+      { data: "2026-12-24", nazwa: "Wigilia Bożego Narodzenia", nazwaAng: "Christmas Eve", dzienTygodnia: "czwartek" },
+      { data: "2026-12-25", nazwa: "Boże Narodzenie", nazwaAng: "Christmas Day", dzienTygodnia: "piątek" },
+      { data: "2026-12-26", nazwa: "Drugi Dzień Bożego Narodzenia", nazwaAng: "St. Stephen's Day", dzienTygodnia: "sobota" },
     ],
     liczba: 3,
     pobrano: "28 listopada 2026 16:40",
     zrodlo: "Nager.Date (date.nager.at)",
   });
+});
+
+test("święta: inny kraj, nieznany kraj i zły kod kraju", async () => {
+  const calls: string[] = [];
+  const pt = [{ date: "2026-12-08", localName: "Imaculada Conceição", name: "Immaculate Conception", global: true }];
+
+  const portugal = await getHolidays({ kraj: "pt", rok: 2026, miesiac: 12 }, fakeApi(pt, calls), () => FETCHED_AT);
+  const unknown = await getHolidays({ kraj: "XX", rok: 2026 }, fakeApi({}, [], 404));
+  const badCode = await getHolidays({ kraj: "Portugalia", rok: 2026 }, fakeApi(pt));
+
+  assert.equal(calls[0], "https://date.nager.at/api/v3/PublicHolidays/2026/PT");
+  assert.ok("swieta" in portugal && portugal.swieta[0].nazwa === "Imaculada Conceição");
+  assert.deepEqual(unknown, { blad: "Kalendarz świąt nie obsługuje kraju o kodzie „XX”." });
+  assert.ok("blad" in badCode && badCode.blad.includes("dwuliterowy"));
+});
+
+test("święta: święta regionalne (global = false) są pomijane", async () => {
+  const api = [
+    { date: "2026-12-25", localName: "Natal", global: true },
+    { date: "2026-12-26", localName: "Primeira Oitava", global: false },
+  ];
+
+  const result = await getHolidays({ kraj: "PT", rok: 2026, miesiac: 12 }, fakeApi(api), () => FETCHED_AT);
+
+  assert.ok("swieta" in result);
+  assert.deepEqual(
+    result.swieta.map((s) => s.data),
+    ["2026-12-25"],
+  );
 });
 
 test("święta: zapytanie idzie pod adres z rokiem i kodem Polski", async () => {

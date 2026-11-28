@@ -39,6 +39,8 @@ test("pogoda: zwraca tylko potrzebne pola i datę pobrania", async () => {
 
   assert.deepEqual(result, {
     miejsce: "Kraków, Województwo małopolskie, Polska",
+    kodKraju: null,
+    strefaCzasowa: "Europe/Warsaw",
     teraz: { godzina: "2026-11-28 14:30", temperatura_C: -2.8, opis: "pochmurno", wiatr_kmh: 16.6 },
     prognoza: [
       { data: "2026-11-28", opis: "słabe opady śniegu", temp_min_C: -5.0, temp_max_C: -1.4, szansa_opadow_proc: 39 },
@@ -58,6 +60,37 @@ test("pogoda: zapytanie do API ma współrzędne miasta, strefę czasową i licz
   assert.equal(forecastUrl.searchParams.get("latitude"), "50.06");
   assert.equal(forecastUrl.searchParams.get("timezone"), "Europe/Warsaw");
   assert.equal(forecastUrl.searchParams.get("forecast_days"), "2");
+});
+
+test("pogoda: prognoza na konkretny dzień i w strefie czasowej miasta", async () => {
+  const calls: string[] = [];
+  const geoLisbon = {
+    results: [{ name: "Lizbona", country: "Portugalia", country_code: "PT", latitude: 38.72, longitude: -9.14, timezone: "Europe/Lisbon" }],
+  };
+
+  const result = await getWeather({ miasto: "Lizbona", data: "2026-12-03" }, fakeApi(geoLisbon, FORECAST, calls), () => FETCHED_AT);
+
+  const url = new URL(calls[1]);
+  assert.equal(url.searchParams.get("start_date"), "2026-12-03");
+  assert.equal(url.searchParams.get("end_date"), "2026-12-03");
+  assert.equal(url.searchParams.get("timezone"), "Europe/Lisbon");
+  assert.equal(url.searchParams.get("forecast_days"), null);
+  assert.ok("kodKraju" in result && result.kodKraju === "PT");
+});
+
+test("pogoda: data poza zakresem prognozy i zły format daty dają komunikat", async () => {
+  const outOfRange = async (url: string) =>
+    url.includes("geocoding")
+      ? json(GEO_KRAKOW)
+      : json({ error: true, reason: "Parameter 'start_date' is out of allowed range" }, 400);
+
+  const tooFar = await getWeather({ miasto: "Kraków", data: "2027-03-03" }, outOfRange);
+  const badDate = await getWeather({ miasto: "Kraków", data: "3 marca" }, fakeApi(GEO_KRAKOW, FORECAST));
+
+  assert.deepEqual(tooFar, {
+    blad: "Prognoza na 2027-03-03 nie jest jeszcze dostępna. Open-Meteo podaje ją na najbliższe 16 dni.",
+  });
+  assert.deepEqual(badDate, { blad: "Podaj datę w formacie RRRR-MM-DD, np. 2026-12-05." });
 });
 
 test("pogoda: liczba dni jest ograniczona do 1–7", async () => {

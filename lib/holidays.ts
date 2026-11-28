@@ -1,11 +1,13 @@
-// Narzędzie „swietaWPolsce” (lekcja 3, warsztat 3, poziom dla szybkich; drugie narzędzie
-// pracy domowej). Dni ustawowo wolne w Polsce z darmowego API Nager.Date, bez klucza:
-// GET https://date.nager.at/api/v3/PublicHolidays/{rok}/PL
-// Studio Nova nie prowadzi konsultacji w te dni.
+// Narzędzie „swieta” (lekcja 3 i 4). Dni ustawowo wolne w podanym kraju z darmowego API
+// Nager.Date, bez klucza:
+// GET https://date.nager.at/api/v3/PublicHolidays/{rok}/{kodKraju}
+// → [{ date, localName, name, global, counties, ... }]; nieznany kraj: HTTP 404, zły rok: HTTP 400.
+// Święta regionalne (global = false) pomijamy — obowiązują tylko w części kraju.
+// W Polsce Studio Nova nie prowadzi konsultacji w te dni.
+
+import { type FetchLike, fetchedAtLabel, getJson } from "./http.ts";
 
 const HOLIDAYS_URL = "https://date.nager.at/api/v3/PublicHolidays";
-const TIME_ZONE = "Europe/Warsaw";
-const TIMEOUT_MS = 8000;
 export const MIN_YEAR = 2000;
 export const MAX_YEAR = 2100;
 
@@ -13,9 +15,10 @@ type ApiHoliday = { date: string; localName: string; name?: string; global?: boo
 
 export type HolidaysResult =
   | {
+      kraj: string;
       rok: number;
       miesiac: number | null;
-      swieta: { data: string; nazwa: string; dzienTygodnia: string }[];
+      swieta: { data: string; nazwa: string; nazwaAng: string | null; dzienTygodnia: string }[];
       liczba: number;
       pobrano: string;
       zrodlo: string;
@@ -27,9 +30,10 @@ function weekday(date: string): string {
   return new Intl.DateTimeFormat("pl-PL", { weekday: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 }
 
-// Z odpowiedzi API zostawiamy tylko datę, polską nazwę i dzień tygodnia.
+// Z odpowiedzi API zostawiamy tylko datę, nazwę (lokalną i angielską) i dzień tygodnia.
 export function summarizeHolidays(
   holidays: ApiHoliday[],
+  kraj: string,
   rok: number,
   miesiac: number | null,
   fetchedAt: Date,
@@ -37,28 +41,34 @@ export function summarizeHolidays(
   const prefix = miesiac ? `${rok}-${String(miesiac).padStart(2, "0")}-` : `${rok}-`;
   const swieta = holidays
     .filter((h) => h.global !== false && h.date.startsWith(prefix))
-    .map((h) => ({ data: h.date, nazwa: h.localName, dzienTygodnia: weekday(h.date) }));
+    .map((h) => ({
+      data: h.date,
+      nazwa: h.localName,
+      nazwaAng: h.name && h.name !== h.localName ? h.name : null,
+      dzienTygodnia: weekday(h.date),
+    }));
 
   return {
+    kraj,
     rok,
     miesiac,
     swieta,
     liczba: swieta.length,
-    pobrano: new Intl.DateTimeFormat("pl-PL", { dateStyle: "long", timeStyle: "short", timeZone: TIME_ZONE }).format(
-      fetchedAt,
-    ),
+    pobrano: fetchedAtLabel(fetchedAt),
     zrodlo: "Nager.Date (date.nager.at)",
   };
 }
 
-type FetchLike = (url: string, init?: { signal?: AbortSignal }) => Promise<Response>;
-
 // Każdy problem kończy się czytelnym komunikatem dla modelu, a nie błędem aplikacji.
 export async function getHolidays(
-  { rok, miesiac }: { rok: number; miesiac?: number },
+  { rok, miesiac, kraj = "PL" }: { rok: number; miesiac?: number; kraj?: string },
   fetchImpl: FetchLike = fetch,
   now: () => Date = () => new Date(),
 ): Promise<HolidaysResult> {
+  const country = kraj.trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(country)) {
+    return { blad: "Podaj dwuliterowy kod kraju (ISO 3166-1), np. PL, PT, DE albo IT." };
+  }
   if (!Number.isInteger(rok) || rok < MIN_YEAR || rok > MAX_YEAR) {
     return { blad: `Podaj rok z zakresu ${MIN_YEAR}–${MAX_YEAR}.` };
   }
@@ -66,19 +76,16 @@ export async function getHolidays(
     return { blad: "Miesiąc musi być liczbą od 1 do 12." };
   }
 
-  let data: unknown;
-  try {
-    const response = await fetchImpl(`${HOLIDAYS_URL}/${rok}/PL`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-    if (!response.ok) {
-      return { blad: "Serwis z kalendarzem świąt odrzucił zapytanie. Spróbuj ponownie później." };
-    }
-    data = await response.json();
-  } catch {
+  const result = await getJson(`${HOLIDAYS_URL}/${rok}/${country}`, fetchImpl);
+  if (!result.ok) {
     return { blad: "Serwis z kalendarzem świąt (Nager.Date) nie odpowiada. Spróbuj ponownie za chwilę." };
   }
-
-  if (!Array.isArray(data)) {
+  if (result.status === 404) return { blad: `Kalendarz świąt nie obsługuje kraju o kodzie „${country}”.` };
+  if (result.status !== 200) {
+    return { blad: "Serwis z kalendarzem świąt odrzucił zapytanie. Spróbuj ponownie później." };
+  }
+  if (!Array.isArray(result.body)) {
     return { blad: "Serwis z kalendarzem świąt zwrócił nieoczekiwane dane. Spróbuj ponownie później." };
   }
-  return summarizeHolidays(data as ApiHoliday[], rok, miesiac ?? null, now());
+  return summarizeHolidays(result.body as ApiHoliday[], country, rok, miesiac ?? null, now());
 }
