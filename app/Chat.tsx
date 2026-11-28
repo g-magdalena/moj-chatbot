@@ -5,6 +5,35 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Analysis from "./Analysis";
 
+type SourcePart = { type: "source-url"; sourceId: string; url: string; title?: string };
+
+const fetchedAtFormat = new Intl.DateTimeFormat("pl-PL", {
+  dateStyle: "long",
+  timeStyle: "short",
+  timeZone: "Europe/Warsaw",
+});
+
+// Lista „Źródła” pod odpowiedzią: tytuł, klikalny link i czas pobrania.
+function Sources({ sources, fetchedAt }: { sources: SourcePart[]; fetchedAt?: number }) {
+  // To samo źródło może przyjść kilka razy (np. w kolejnych krokach modelu).
+  const unique = sources.filter((s, i) => sources.findIndex((o) => o.url === s.url) === i);
+  return (
+    <div className="sources">
+      <strong>Źródła</strong>
+      <ul>
+        {unique.map((source) => (
+          <li key={source.sourceId}>
+            <a href={source.url} target="_blank" rel="noopener noreferrer">
+              {source.title || source.url}
+            </a>
+          </li>
+        ))}
+      </ul>
+      {fetchedAt && <p className="fetched">pobrano: {fetchedAtFormat.format(fetchedAt)}</p>}
+    </div>
+  );
+}
+
 export default function Chat() {
   const { messages, sendMessage, status, error } = useChat();
   const [input, setInput] = useState("");
@@ -61,16 +90,19 @@ export default function Chat() {
 
       <div className="mode" hidden={mode !== "chat"}>
         <section className="messages" aria-label="Rozmowa">
-          {messages.map((message) => (
-            <div key={message.id} className={`message ${message.role}`}>
-              <strong>{message.role === "user" ? "Ty" : "Chatbot"}</strong>
-              {message.parts.map((part, i) =>
-                part.type === "text" ? (
-                  <p key={`${message.id}-${i}`}>{part.text}</p>
-                ) : null,
-              )}
-            </div>
-          ))}
+          {messages.map((message) => {
+            const sources = message.parts.filter((part): part is SourcePart => part.type === "source-url");
+            const fetchedAt = (message.metadata as { fetchedAt?: number } | undefined)?.fetchedAt;
+            return (
+              <div key={message.id} className={`message ${message.role}`}>
+                <strong>{message.role === "user" ? "Ty" : "Chatbot"}</strong>
+                {message.parts.map((part, i) =>
+                  part.type === "text" ? <p key={`${message.id}-${i}`}>{part.text}</p> : null,
+                )}
+                {sources.length > 0 && <Sources sources={sources} fetchedAt={fetchedAt} />}
+              </div>
+            );
+          })}
 
           {status === "submitted" && <p className="status">Chatbot myśli…</p>}
 

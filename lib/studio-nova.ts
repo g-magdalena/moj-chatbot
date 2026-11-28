@@ -20,6 +20,13 @@ Zasady:
 const CHAT_FORMAT = `Na tym etapie odpowiadaj krótkim tekstem: propozycja odpowiedzi
 do klienta oraz informacja, co wymaga sprawdzenia przez pracownika.`;
 
+// Lekcja 3, warsztat 1: kiedy korzystać z wyszukiwania w internecie.
+const SEARCH_RULES = `Wyszukiwanie w internecie:
+- Gdy pytanie dotyczy aktualnych wydarzeń, cen, dat lub faktów, których nie jesteś pewien,
+  użyj wyszukiwania i oprzyj odpowiedź na znalezionych źródłach.
+- Informacje firmy Studio Nova (cena i czas konsultacji, zasady) bierzesz z tej instrukcji,
+  nie z internetu.`;
+
 // Reguły trybu analizy (lekcja: structured output). Kształt wyniku wymusza schemat.
 const ANALYSIS_RULES = `Tryb analizy wiadomości. Zwracasz wyłącznie obiekt zgodny z podanym schematem.
 - category: sales = oferta i cena; support = problem techniczny;
@@ -49,6 +56,8 @@ export function buildSystemPrompt(today: string) {
   return `${STUDIO_NOVA_INSTRUCTION}
 
 ${CHAT_FORMAT}
+
+${SEARCH_RULES}
 
 ${FEW_SHOT_EXAMPLES}
 

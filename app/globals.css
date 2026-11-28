@@ -109,6 +109,30 @@ h1 {
   background: #f3f4f6;
 }
 
+/* Lista źródeł z wyszukiwania pod odpowiedzią chatbota. */
+.sources {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid #d1d5db;
+  font-size: 0.875rem;
+  white-space: normal;
+}
+
+.sources ul {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+
+.sources a {
+  color: #1d4ed8;
+  overflow-wrap: anywhere;
+}
+
+.sources .fetched {
+  color: #6b7280;
+  font-size: 0.8rem;
+}
+
 .status {
   color: #6b7280;
   font-style: italic;

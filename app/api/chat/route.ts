@@ -2,6 +2,7 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import {
   convertToModelMessages,
   createUIMessageStreamResponse,
+  isStepCount,
   streamText,
   toUIMessageStream,
   type UIMessage,
@@ -44,13 +45,25 @@ export async function POST(req: Request) {
   // Cała dotychczasowa rozmowa idzie do modelu, więc zna poprzednie wiadomości.
   const result = streamText({
     model: openrouter(modelId),
-    system: buildSystemPrompt(today),
+    // W AI SDK 7 instrukcja systemowa to `instructions` (dawniej `system`).
+    instructions: buildSystemPrompt(today),
     messages: await convertToModelMessages(messages),
+    tools: {
+      // Gotowe narzędzie OpenRouter: wyszukiwanie wykonuje serwer OpenRouter,
+      // a "native" oznacza wyszukiwarkę Google dla modeli Gemini.
+      web_search: openrouter.tools.webSearch({ maxResults: 3, engine: "native" }),
+    },
+    // Model może wykonać kilka kroków: wyszukać, przeczytać wyniki i odpowiedzieć.
+    stopWhen: isStepCount(5),
   });
 
   return createUIMessageStreamResponse({
     stream: toUIMessageStream({
       stream: result.stream,
+      // Źródła z wyszukiwania trafiają do przeglądarki jako części "source-url".
+      sendSources: true,
+      // Czas zakończenia odpowiedzi = moment pobrania źródeł, pokazywany pod listą.
+      messageMetadata: ({ part }) => (part.type === "finish" ? { fetchedAt: Date.now() } : undefined),
       onError: (error) => {
         console.error(error);
         return "Model nie odpowiedział. Sprawdź klucz, nazwę modelu i środki na koncie OpenRouter.";
