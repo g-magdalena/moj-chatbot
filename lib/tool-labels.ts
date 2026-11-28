@@ -4,6 +4,7 @@
 export const TOOL_LABELS: Record<string, string> = {
   web_search: "🔎 wyszukiwanie",
   aktualnyCzas: "🕒 aktualnyCzas",
+  pogoda: "🌤️ pogoda",
 };
 
 type PartLike = { type: string; toolName?: string };

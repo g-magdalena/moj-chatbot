@@ -10,7 +10,7 @@ import {
 import { cookies } from "next/headers";
 import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
 import { buildSystemPrompt, onlyConversationMessages } from "@/lib/studio-nova";
-import { aktualnyCzas } from "@/lib/tools";
+import { aktualnyCzas, pogoda } from "@/lib/tools";
 
 export async function POST(req: Request) {
   // Najpierw sesja. Bez niej kończymy tutaj i model nie jest wywoływany.
@@ -57,6 +57,8 @@ export async function POST(req: Request) {
       web_search: openrouter.tools.webSearch({ maxResults: 3, engine: "auto" }),
       // Nasza własna funkcja (function calling): data, dzień tygodnia i godzina w Polsce.
       aktualnyCzas,
+      // Pogoda z darmowego API Open-Meteo (bez klucza).
+      pogoda,
     },
     // Model może wykonać kilka kroków: wyszukać, przeczytać wyniki i odpowiedzieć.
     stopWhen: isStepCount(5),

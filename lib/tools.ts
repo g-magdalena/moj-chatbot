@@ -1,5 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
+import { getWeather } from "./weather.ts";
 
 // Własne narzędzia modelu (lekcja 3, warsztat 1, poziom standard).
 // Wykonują się na naszym serwerze, nie u dostawcy modelu.
@@ -26,4 +27,22 @@ export const aktualnyCzas = tool({
     "godziny albo liczenia dni („za ile dni”, „ile zostało do…”, „jaki dzień będzie…”).",
   inputSchema: z.object({}),
   execute: async () => getCurrentTime(),
+});
+
+export const pogoda = tool({
+  description:
+    "Sprawdza aktualną pogodę i prognozę (do 7 dni) dla podanej miejscowości. Dane z Open-Meteo. " +
+    "Użyj, gdy pytanie dotyczy pogody, temperatury, opadów lub tego, czy np. warto wyjść, jechać, ubrać się cieplej. " +
+    "Zwraca też datę pobrania danych. Gdy zwróci pole „blad”, przekaż ten komunikat użytkownikowi.",
+  inputSchema: z.object({
+    miasto: z.string().describe("Nazwa miejscowości, np. „Kraków” albo „Gdańsk”."),
+    dni: z
+      .number()
+      .int()
+      .min(1)
+      .max(7)
+      .optional()
+      .describe("Ile dni prognozy, licząc od dziś (1–7). Domyślnie 3."),
+  }),
+  execute: async ({ miasto, dni }) => getWeather({ miasto, dni }),
 });

@@ -30,7 +30,12 @@ const SEARCH_RULES = `Wyszukiwanie w internecie:
 Data i czas:
 - Gdy pytanie dotyczy dzisiejszej daty, dnia tygodnia, godziny albo liczenia dni
   (np. „ile dni zostało do…”, „jaki dzień będzie jutro”), użyj narzędzia aktualnyCzas
-  i licz od zwróconej daty.`;
+  i licz od zwróconej daty.
+
+Pogoda:
+- Gdy pytanie dotyczy pogody, temperatury lub opadów, użyj narzędzia pogoda
+  (zamiast wyszukiwania). Podaj miejsce, wartości z narzędzia i datę pobrania danych.
+- Gdy narzędzie zwróci komunikat błędu, przekaż go użytkownikowi. Nie zgaduj pogody.`;
 
 // Reguły trybu analizy (lekcja: structured output). Kształt wyniku wymusza schemat.
 const ANALYSIS_RULES = `Tryb analizy wiadomości. Zwracasz wyłącznie obiekt zgodny z podanym schematem.
