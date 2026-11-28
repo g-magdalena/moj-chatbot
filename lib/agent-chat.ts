@@ -18,6 +18,7 @@ import {
   kalkulator,
   notatki,
   pogoda,
+  sprawdzFirme,
   swieta,
   waluty,
   wikipedia,
@@ -45,6 +46,7 @@ export async function handleChat(body: unknown, config: { apiKey: string; modelI
     kalkulator, // obliczenia bez wykonywania kodu
     czas, // dowolna strefa czasowa
     notatki, // w pamięci serwera
+    sprawdzFirme, // Biała lista VAT (Ministerstwo Finansów)
     diagnostyka: createDiagnosticsTool({
       modelId: config.modelId,
       toolNames: (): string[] => Object.keys(tools),

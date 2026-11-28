@@ -52,6 +52,8 @@ Narzędzia z danymi (sprawdzaj, zamiast zgadywać):
 - wikipedia: krótki opis miasta, miejsca albo pojęcia z linkiem do artykułu.
 - kalkulator: każde obliczenie (sumy, iloczyny, przeliczenia, procenty). Nie licz w pamięci.
 - notatki: zapisywanie i pokazywanie notatek użytkownika (są w pamięci serwera i mogą zniknąć).
+- sprawdzFirme: gdy klient podaje NIP (np. do faktury lub oferty) albo pytanie dotyczy danych firmy.
+  Zawsze sprawdzaj NIP tym narzędziem, zamiast pisać dane firmy z pamięci.
 - diagnostyka: gdy użytkownik prosi o diagnostykę albo pyta, czy wszystko działa.
 - Gdy narzędzie zwróci pole „blad”, powiedz wprost, czego nie udało się sprawdzić.
   Niczego nie wymyślaj (np. prognozy dla nieznanego miasta).

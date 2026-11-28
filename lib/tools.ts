@@ -1,6 +1,7 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { OPERATIONS, calculate } from "./calculator.ts";
+import { checkCompany } from "./company.ts";
 import { getCurrency } from "./currency.ts";
 import { MAX_YEAR, MIN_YEAR, getHolidays } from "./holidays.ts";
 import { fetchedAtLabel } from "./http.ts";
@@ -120,6 +121,20 @@ export const notatki = tool({
     tresc: z.string().max(MAX_NOTE_LENGTH).optional().describe("Treść notatki (tylko dla akcji zapisz)."),
   }),
   execute: async ({ akcja, tresc }) => handleNotes({ akcja, tresc }),
+});
+
+// Dziewiąte narzędzie (lekcja 4, poziom dla szybkich), pasujące do obsługi klientów Studio Nova.
+export const sprawdzFirme = tool({
+  description:
+    "Sprawdza firmę po numerze NIP w Białej liście podatników VAT Ministerstwa Finansów: nazwa, status VAT " +
+    "(np. czynny, zwolniony), REGON, KRS, adres. Użyj, gdy klient podaje NIP (np. do faktury albo oferty) " +
+    "albo pytanie dotyczy danych firmy. Sprawdza też, czy NIP jest poprawny. " +
+    "Gdy firmy nie ma w wykazie, powiedz to wprost i nie zgaduj jej danych. " +
+    ERROR_HINT,
+  inputSchema: z.object({
+    nip: z.string().min(10).max(16).describe("Numer NIP, 10 cyfr; może mieć kreski albo przedrostek PL."),
+  }),
+  execute: async ({ nip }) => checkCompany({ nip }),
 });
 
 // Zmienne wymagane do działania aplikacji. Diagnostyka zwraca tylko tak/nie — nigdy wartości.

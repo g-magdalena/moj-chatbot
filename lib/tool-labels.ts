@@ -11,6 +11,7 @@ export const TOOL_LABELS: Record<string, string> = {
   czas: "🕒 czas",
   notatki: "📝 notatki",
   diagnostyka: "🩺 diagnostyka",
+  sprawdzFirme: "🏢 firma (NIP)",
   wygenerujObraz: "🎨 obraz",
   // Nazwy z lekcji 3 — zostają dla starszych rozmów w otwartej karcie.
   aktualnyCzas: "🕒 czas",
