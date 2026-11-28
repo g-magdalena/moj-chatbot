@@ -109,6 +109,23 @@ h1 {
   background: #f3f4f6;
 }
 
+/* Etykiety użytych narzędzi nad odpowiedzią chatbota. */
+.tool-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 2px;
+  white-space: normal;
+}
+
+.tool-label {
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
 /* Lista źródeł z wyszukiwania pod odpowiedzią chatbota. */
 .sources {
   margin-top: 8px;

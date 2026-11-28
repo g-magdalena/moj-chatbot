@@ -10,6 +10,7 @@ import {
 import { cookies } from "next/headers";
 import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
 import { buildSystemPrompt, onlyConversationMessages } from "@/lib/studio-nova";
+import { aktualnyCzas } from "@/lib/tools";
 
 export async function POST(req: Request) {
   // Najpierw sesja. Bez niej kończymy tutaj i model nie jest wywoływany.
@@ -54,6 +55,8 @@ export async function POST(req: Request) {
       // "auto": OpenRouter sam dobiera wyszukiwarkę i zwraca cytowania z linkami.
       // Przy "native" odpowiedź przychodziła bez listy źródeł.
       web_search: openrouter.tools.webSearch({ maxResults: 3, engine: "auto" }),
+      // Nasza własna funkcja (function calling): data, dzień tygodnia i godzina w Polsce.
+      aktualnyCzas,
     },
     // Model może wykonać kilka kroków: wyszukać, przeczytać wyniki i odpowiedzieć.
     stopWhen: isStepCount(5),

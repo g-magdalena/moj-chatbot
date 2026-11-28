@@ -4,6 +4,7 @@ import { useChat } from "@ai-sdk/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Analysis from "./Analysis";
+import { TOOL_LABELS, usedToolNames } from "@/lib/tool-labels";
 
 type SourcePart = { type: "source-url"; sourceId: string; url: string; title?: string };
 
@@ -93,9 +94,19 @@ export default function Chat() {
           {messages.map((message) => {
             const sources = message.parts.filter((part): part is SourcePart => part.type === "source-url");
             const fetchedAt = (message.metadata as { fetchedAt?: number } | undefined)?.fetchedAt;
+            const tools = message.role === "assistant" ? usedToolNames(message.parts) : [];
             return (
               <div key={message.id} className={`message ${message.role}`}>
                 <strong>{message.role === "user" ? "Ty" : "Chatbot"}</strong>
+                {tools.length > 0 && (
+                  <div className="tool-labels" aria-label="Użyte narzędzia">
+                    {tools.map((name) => (
+                      <span key={name} className="tool-label">
+                        {TOOL_LABELS[name] ?? `🛠 ${name}`}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 {message.parts.map((part, i) =>
                   part.type === "text" ? <p key={`${message.id}-${i}`}>{part.text}</p> : null,
                 )}

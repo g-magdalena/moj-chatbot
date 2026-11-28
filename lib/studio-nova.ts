@@ -25,7 +25,12 @@ const SEARCH_RULES = `Wyszukiwanie w internecie:
 - Gdy pytanie dotyczy aktualnych wydarzeń, cen, dat lub faktów, których nie jesteś pewien,
   użyj wyszukiwania i oprzyj odpowiedź na znalezionych źródłach.
 - Informacje firmy Studio Nova (cena i czas konsultacji, zasady) bierzesz z tej instrukcji,
-  nie z internetu.`;
+  nie z internetu.
+
+Data i czas:
+- Gdy pytanie dotyczy dzisiejszej daty, dnia tygodnia, godziny albo liczenia dni
+  (np. „ile dni zostało do…”, „jaki dzień będzie jutro”), użyj narzędzia aktualnyCzas
+  i licz od zwróconej daty.`;
 
 // Reguły trybu analizy (lekcja: structured output). Kształt wyniku wymusza schemat.
 const ANALYSIS_RULES = `Tryb analizy wiadomości. Zwracasz wyłącznie obiekt zgodny z podanym schematem.
