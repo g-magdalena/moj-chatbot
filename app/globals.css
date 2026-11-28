@@ -114,6 +114,13 @@ h1 {
   white-space: normal;
 }
 
+/* Markdown łączy pojedyncze przejścia do nowej linii w jeden akapit.
+   pre-line zachowuje je, więc „Kategoria / Szkic / Do sprawdzenia” są w osobnych liniach. */
+.markdown p,
+.markdown li {
+  white-space: pre-line;
+}
+
 .markdown p {
   margin: 4px 0;
 }
