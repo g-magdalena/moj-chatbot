@@ -120,6 +120,7 @@ export default function Chat() {
     );
     setInput("");
     setPhoto(null);
+    setPhotoError("");
   }
 
   async function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -149,6 +150,7 @@ export default function Chat() {
     // Obraz pojawia się w rozmowie za ostatnią wiadomością w chwili zlecenia.
     setGenerated((items) => [...items, { id, prompt, afterIndex: messages.length, status: "loading" }]);
     setInput("");
+    setPhotoError("");
     const update = (patch: Partial<GeneratedItem>) =>
       setGenerated((items) => items.map((item) => (item.id === id ? { ...item, ...patch } : item)));
     try {
@@ -282,6 +284,8 @@ export default function Chat() {
             </button>
           </div>
         )}
+        {/* Komunikat o złym pliku znika po wysłaniu wiadomości, zleceniu obrazu,
+            wyborze podpowiedzi albo wybraniu nowego pliku. */}
         {photoError && (
           <p className="error" role="alert">
             {photoError}
@@ -334,6 +338,7 @@ export default function Chat() {
               disabled={isBusy}
               onClick={() => {
                 setPhoto(null); // obraz generujemy z samego opisu, bez załączonego zdjęcia
+                setPhotoError("");
                 setInput(suggestion);
               }}
             >
