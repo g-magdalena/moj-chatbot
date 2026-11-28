@@ -8,6 +8,7 @@ import {
   toUIMessageStream,
   type UIMessage,
 } from "ai";
+import { MAX_AGENT_STEPS, isStepLimitReached } from "./agent-request.ts";
 import { IMAGE_MODEL_ID, onlySafeImageParts } from "./images.ts";
 import { createImageTool } from "./image-tool.ts";
 import { buildSystemPrompt, onlyConversationMessages } from "./studio-nova.ts";
@@ -55,7 +56,7 @@ export async function handleChat(body: unknown, config: { apiKey: string; modelI
     messages: await convertToModelMessages(messages, { tools }),
     tools,
     // Model może wykonać kilka kroków: użyć narzędzi, przeczytać wyniki i odpowiedzieć.
-    stopWhen: isStepCount(5),
+    stopWhen: isStepCount(MAX_AGENT_STEPS),
     // TYMCZASOWO (diagnoza): w logach Vercel widać, których narzędzi użył model.
     // Bez treści rozmowy i bez sekretów.
     onEnd: (event) => {
@@ -73,15 +74,24 @@ export async function handleChat(body: unknown, config: { apiKey: string; modelI
     },
   });
 
+  // Liczymy kroki, żeby na końcu wiedzieć, czy agent przerwał przez limit.
+  let steps = 0;
+
   return createUIMessageStreamResponse({
     stream: toUIMessageStream({
       stream: result.stream,
       // Źródła z wyszukiwania trafiają do przeglądarki jako części "source-url".
       sendSources: true,
-      // Identyfikator modelu, który naprawdę odpowiedział, i czas pobrania źródeł.
+      // Identyfikator modelu, który naprawdę odpowiedział, czas pobrania źródeł
+      // i informacja, czy agent doszedł do limitu kroków.
       messageMetadata: ({ part }) => {
-        if (part.type === "finish-step") return { modelId: part.response.modelId };
-        if (part.type === "finish") return { fetchedAt: Date.now() };
+        if (part.type === "finish-step") {
+          steps += 1;
+          return { modelId: part.response.modelId };
+        }
+        if (part.type === "finish") {
+          return { fetchedAt: Date.now(), stepLimitReached: isStepLimitReached(steps, part.finishReason) };
+        }
         return undefined;
       },
       onError: (error) => {

@@ -4,7 +4,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { APICallError } from "ai";
-import { readAgentMode } from "./agent-request.ts";
+import { MAX_AGENT_STEPS, isStepLimitReached, readAgentMode } from "./agent-request.ts";
+import { buildSystemPrompt } from "./studio-nova.ts";
+
+test("limit kroków: 5 kroków zakończonych wywołaniem narzędzia to przerwanie", () => {
+  assert.equal(MAX_AGENT_STEPS, 5);
+  assert.equal(isStepLimitReached(5, "tool-calls"), true);
+});
+
+test("limit kroków: normalna odpowiedź albo mniej kroków to nie przerwanie", () => {
+  assert.equal(isStepLimitReached(5, "stop"), false, "5. krok to odpowiedź tekstowa");
+  assert.equal(isStepLimitReached(2, "tool-calls"), false, "za mało kroków");
+  assert.equal(isStepLimitReached(1, "stop"), false);
+});
+
+test("instrukcja: przy zadaniu złożonym najpierw zbierz informacje, potem twórz", () => {
+  assert.match(buildSystemPrompt("sobota"), /najpierw zbierz informacje, potem twórz/);
+});
 import { type GeneratedImageOutput, createImageTool, withoutGeneratedImageData } from "./image-tool.ts";
 
 const IMAGE = "data:image/png;base64,iVBORw0KGgo=";

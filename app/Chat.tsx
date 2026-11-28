@@ -7,6 +7,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { type PreparedImage, prepareImage } from "@/lib/image-client";
 import { type GeneratedImageOutput, withoutGeneratedImageData } from "@/lib/image-tool";
+import { MAX_AGENT_STEPS } from "@/lib/agent-request";
 import {
   IMAGE_PROMPT_SUGGESTIONS,
   MAX_IMAGE_PROMPT,
@@ -215,7 +216,9 @@ export default function Chat() {
         <section className="messages" aria-label="Rozmowa">
           {messages.map((message, index) => {
             const sources = message.parts.filter((part): part is SourcePart => part.type === "source-url");
-            const metadata = message.metadata as { fetchedAt?: number; modelId?: string } | undefined;
+            const metadata = message.metadata as
+              | { fetchedAt?: number; modelId?: string; stepLimitReached?: boolean }
+              | undefined;
             const tools = message.role === "assistant" ? usedToolNames(message.parts) : [];
             // Pod odpowiedzią o zdjęciu pokazujemy model, który faktycznie odpowiedział.
             const previous = messages[index - 1];
@@ -255,6 +258,11 @@ export default function Chat() {
                       <p key={`${message.id}-${i}`}>{part.text}</p>
                     );
                   })}
+                  {metadata?.stepLimitReached && (
+                    <p className="step-limit" role="status">
+                      Przerwałem po {MAX_AGENT_STEPS} krokach. Spróbuj podzielić zadanie na mniejsze części.
+                    </p>
+                  )}
                   {sources.length > 0 && <Sources sources={sources} fetchedAt={metadata?.fetchedAt} />}
                   {answersPhoto && metadata?.modelId && <p className="model-id">model: {metadata.modelId}</p>}
                 </div>

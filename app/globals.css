@@ -239,6 +239,17 @@ h1 {
   margin-top: 8px;
 }
 
+/* Komunikat, gdy agent doszedł do limitu kroków. */
+.step-limit {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.875rem;
+  white-space: normal;
+}
+
 /* Etykiety użytych narzędzi nad odpowiedzią chatbota. */
 .tool-labels {
   display: flex;

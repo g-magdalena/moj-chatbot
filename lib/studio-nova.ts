@@ -29,8 +29,13 @@ const CHAT_FORMAT = `Format odpowiedzi w czacie:
 - Gdy korzystasz z narzędzia, podaj źródło danych i datę ich pobrania.
 - Możesz używać prostego Markdown: **pogrubienie**, listy wypunktowane i numerowane.`;
 
-// Lekcja 3, warsztat 1: kiedy korzystać z wyszukiwania w internecie.
-const SEARCH_RULES = `Wyszukiwanie w internecie:
+// Lekcja 3: kiedy i w jakiej kolejności korzystać z narzędzi.
+const SEARCH_RULES = `Zadania złożone:
+- Przy zadaniu złożonym najpierw zbierz informacje, potem twórz. Na przykład najpierw
+  sprawdź pogodę albo wyszukaj fakty, a dopiero potem wygeneruj grafikę lub napisz tekst,
+  który z nich korzysta.
+
+Wyszukiwanie w internecie:
 - Gdy pytanie dotyczy aktualnych wydarzeń, cen, dat lub faktów, których nie jesteś pewien,
   użyj wyszukiwania i oprzyj odpowiedź na znalezionych źródłach.
 - Informacje firmy Studio Nova (cena i czas konsultacji, zasady) bierzesz z tej instrukcji,
