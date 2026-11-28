@@ -3,9 +3,9 @@ node_modules/
 out/
 next-env.d.ts
 *.tsbuildinfo
-.env
-.env.local
-.env*.local
+# Wszystkie pliki z konfiguracją i sekretami (.env, .env.local, .env.production, ...).
+# Do repo trafia tylko wzór bez wartości.
+.env*
 !.env.example
 .cdx/
 .claude/
