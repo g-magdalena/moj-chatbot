@@ -102,6 +102,7 @@ test("pętla: agent zatrzymuje się po 6 krokach i zgłasza limit", async () => 
 
   assert.equal(requests.length, 6, "model wywołany najwyżej 6 razy");
   assert.match(stream, /"stepLimitReached":true/);
+  assert.match(stream, /"stepCount":6/, "liczba kroków w komunikacie pochodzi z serwera");
 });
 
 test("pętla: odpowiedź w 6. kroku to normalne zakończenie, bez komunikatu o limicie", async () => {

@@ -114,7 +114,7 @@ export async function handleChat(body: unknown, config: { apiKey: string; modelI
           return { modelId: part.response.modelId };
         }
         if (part.type === "finish") {
-          return { fetchedAt: Date.now(), stepLimitReached: isStepLimitReached(steps, stepUsedTool) };
+          return { fetchedAt: Date.now(), stepLimitReached: isStepLimitReached(steps, stepUsedTool), stepCount: steps };
         }
         return undefined;
       },

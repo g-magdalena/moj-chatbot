@@ -236,7 +236,7 @@ export default function Chat() {
           {messages.map((message, index) => {
             const sources = message.parts.filter((part): part is SourcePart => part.type === "source-url");
             const metadata = message.metadata as
-              | { fetchedAt?: number; modelId?: string; stepLimitReached?: boolean }
+              | { fetchedAt?: number; modelId?: string; stepLimitReached?: boolean; stepCount?: number }
               | undefined;
             const steps = message.role === "assistant" ? agentSteps(message.parts) : [];
             const findings = metadata?.stepLimitReached ? partialFindings(message.parts) : [];
@@ -284,7 +284,7 @@ export default function Chat() {
                   {metadata?.stepLimitReached && (
                     <div className="step-limit" role="status">
                       <p>
-                        <b>Zatrzymałem się po {MAX_AGENT_STEPS} krokach.</b>{" "}
+                        <b>Zatrzymałem się po {metadata.stepCount ?? MAX_AGENT_STEPS} krokach.</b>{" "}
                         {findings.length > 0
                           ? "Oto, co udało się ustalić:"
                           : "Nie udało się nic ustalić. Spróbuj podzielić zadanie na mniejsze części."}
