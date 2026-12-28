@@ -306,6 +306,9 @@ export default function Chat() {
           <Link className="secondary" href="/history">
             Historia
           </Link>
+          <Link className="secondary" href="/upload">
+            Baza wiedzy
+          </Link>
           <Link className="secondary" href="/profile">
             Profil
           </Link>
