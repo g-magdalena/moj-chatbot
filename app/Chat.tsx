@@ -2,6 +2,7 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
@@ -203,6 +204,9 @@ export default function Chat() {
         </div>
         <div className="top-actions">
           <ThemeToggle />
+          <Link className="secondary" href="/dashboard">
+            Podróże
+          </Link>
           <button type="button" className="secondary" onClick={handleLogout}>
             Wyjdź
           </button>

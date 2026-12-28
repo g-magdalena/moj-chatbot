@@ -3,6 +3,7 @@
 // GET https://date.nager.at/api/v3/PublicHolidays/{rok}/{kodKraju}
 // → [{ date, localName, name, global, counties, ... }]; nieznany kraj: HTTP 404, zły rok: HTTP 400.
 // Święta regionalne (global = false) pomijamy — obowiązują tylko w części kraju.
+// Pomijamy też dni bez typu "Public" (np. karnawał w Portugalii) — nie są ustawowo wolne.
 // W Polsce Studio Nova nie prowadzi konsultacji w te dni.
 
 import { type FetchLike, fetchedAtLabel, getJson } from "./http.ts";
@@ -11,7 +12,7 @@ const HOLIDAYS_URL = "https://date.nager.at/api/v3/PublicHolidays";
 export const MIN_YEAR = 2000;
 export const MAX_YEAR = 2100;
 
-type ApiHoliday = { date: string; localName: string; name?: string; global?: boolean };
+type ApiHoliday = { date: string; localName: string; name?: string; global?: boolean; types?: string[] };
 
 export type HolidaysResult =
   | {
@@ -40,7 +41,7 @@ export function summarizeHolidays(
 ): HolidaysResult {
   const prefix = miesiac ? `${rok}-${String(miesiac).padStart(2, "0")}-` : `${rok}-`;
   const swieta = holidays
-    .filter((h) => h.global !== false && h.date.startsWith(prefix))
+    .filter((h) => h.global !== false && (h.types?.includes("Public") ?? true) && h.date.startsWith(prefix))
     .map((h) => ({
       data: h.date,
       nazwa: h.localName,
