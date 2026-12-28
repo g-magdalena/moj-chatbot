@@ -69,6 +69,11 @@ function describeOutput(name: string, output: Data): string {
       const saved = output.zapisano as Data | undefined;
       return saved ? `Zapisana notatka: ${text(saved.tresc)}` : `Liczba notatek: ${text(output.liczbaNotatek)}`;
     }
+    case "zapiszProfil": {
+      const saved = output.zapisano as Data | undefined;
+      const facts = list(saved?.fakty).map((fact) => `${text(fact.nazwa)}: ${text(fact.wartosc)}`);
+      return `Zapamiętane: ${[saved?.imie ? `imię: ${text(saved.imie)}` : "", ...facts].filter(Boolean).join(", ")}`;
+    }
     case "sprawdzFirme":
       return output.wWykazie
         ? `Firma: ${text(output.nazwa)}, status VAT: ${text(output.statusVat)}`

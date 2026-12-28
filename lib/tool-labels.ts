@@ -10,6 +10,7 @@ export const TOOL_LABELS: Record<string, string> = {
   kalkulator: "🧮 kalkulator",
   czas: "🕒 czas",
   notatki: "📝 notatki",
+  zapiszProfil: "👤 profil",
   diagnostyka: "🩺 diagnostyka",
   sprawdzFirme: "🏢 firma (NIP)",
   wygenerujObraz: "🎨 obraz",

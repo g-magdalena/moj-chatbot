@@ -14,6 +14,8 @@ import { MAX_AGENT_STEPS, isStepLimitReached } from "./agent-request.ts";
 import { answerForStorage, readConversationId, textForStorage } from "./conversation-text.ts";
 import { IMAGE_MODEL_ID, onlySafeImageParts } from "./images.ts";
 import { createImageTool } from "./image-tool.ts";
+import { type Profile, buildProfilePrompt } from "./profile.ts";
+import { type SaveProfile, createProfileTool } from "./profile-tool.ts";
 import { buildSystemPrompt, onlyConversationMessages } from "./studio-nova.ts";
 import {
   createDiagnosticsTool,
@@ -34,6 +36,9 @@ export type ChatStore = {
   keepAlive: (work: Promise<unknown>) => void;
 };
 
+// Pamięć o użytkowniku: profil odczytany przed odpowiedzią (null = baza nie odpowiada) i jego zapis.
+export type ChatMemory = { profile: Profile | null; save: SaveProfile };
+
 // Tryb "chat" agenta: rozmowa ze streamingiem i narzędziami.
 // Sesję i konfigurację sprawdza endpoint, zanim wywoła tę funkcję.
 // `limits` zmieniają tylko testy, żeby nie czekać minuty.
@@ -42,6 +47,7 @@ export async function handleChat(
   config: { apiKey: string; modelId: string },
   limits: AgentLimits = DEFAULT_LIMITS,
   store?: ChatStore,
+  memory?: ChatMemory,
 ) {
   const startedAt = Date.now();
   const taskSignal = AbortSignal.timeout(limits.taskMs);
@@ -72,6 +78,8 @@ export async function handleChat(
       toolNames: (): string[] => Object.keys(allTools),
       stepLimit: MAX_AGENT_STEPS,
     }),
+    // Pamięć o użytkowniku w Supabase (lekcja 5).
+    ...(memory && { zapiszProfil: createProfileTool(memory.save) }),
     // Generowanie obrazu: Nano Banana 2 przez OpenRouter. Do modelu wraca tylko krótki tekst.
     wygenerujObraz: createImageTool(async (opis) => {
       const result = await generateImage({
@@ -98,7 +106,7 @@ export async function handleChat(
   // `tools` jest potrzebne, żeby wyniki narzędzi z historii przeszły przez toModelOutput.
   const result = streamText({
     model: openrouter(config.modelId),
-    instructions: buildSystemPrompt(today),
+    instructions: memory ? `${buildSystemPrompt(today)}\n\n${buildProfilePrompt(memory.profile)}` : buildSystemPrompt(today),
     messages: await convertToModelMessages(messages, {
       tools,
       // Przerwane zadanie mogło zostawić w historii narzędzie bez wyniku.

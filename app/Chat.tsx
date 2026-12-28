@@ -17,6 +17,7 @@ import {
   downloadFilename,
   validateImageFile,
 } from "@/lib/images";
+import type { Profile } from "@/lib/profile";
 import Analysis from "./Analysis";
 import ThemeToggle from "./ThemeToggle";
 import { TOOL_LABELS } from "@/lib/tool-labels";
@@ -114,6 +115,27 @@ export default function Chat() {
   const conversationId = useRef<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [notice, setNotice] = useState("");
+  // Powitanie nowej rozmowy. Pokazuje je strona: nie wywołuje modelu i nie trafia do historii.
+  const [greeting, setGreeting] = useState("");
+
+  async function loadGreeting() {
+    try {
+      const res = await fetch("/api/profile");
+      if (!res.ok) throw new Error();
+      const { profile } = (await res.json()) as { profile: Profile };
+      setGreeting(
+        profile.name
+          ? `Cześć, ${profile.name}! W czym mogę dziś pomóc?`
+          : "Cześć! Jestem asystentem Studio Nova. Jak mam się do Ciebie zwracać?",
+      );
+    } catch {
+      setGreeting("Cześć! W czym mogę dziś pomóc?");
+    }
+  }
+
+  useEffect(() => {
+    loadGreeting();
+  }, []);
 
   const { messages, sendMessage, setMessages, clearError, status, error } = useChat({
     transport: agentTransport,
@@ -174,6 +196,7 @@ export default function Chat() {
     setPhotoError("");
     setMode("chat");
     setUrl("nowa");
+    loadGreeting(); // imię mogło się zmienić w trakcie poprzedniej rozmowy
   }
 
   const [input, setInput] = useState("");
@@ -282,6 +305,9 @@ export default function Chat() {
           </button>
           <Link className="secondary" href="/history">
             Historia
+          </Link>
+          <Link className="secondary" href="/profile">
+            Profil
           </Link>
           <Link className="secondary" href="/dashboard">
             Podróże
@@ -402,6 +428,13 @@ export default function Chat() {
               </Fragment>
             );
           })}
+
+          {!isLoading && messages.length === 0 && greeting && (
+            <div className="message assistant">
+              <strong>Chatbot</strong>
+              <p>{greeting}</p>
+            </div>
+          )}
 
           {isLoading && (
             <p className="status" role="status">

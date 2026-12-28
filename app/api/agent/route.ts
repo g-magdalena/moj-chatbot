@@ -5,6 +5,8 @@ import { type ChatStore, handleChat } from "@/lib/agent-chat";
 import { readAgentMode } from "@/lib/agent-request";
 import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
 import { saveExchange } from "@/lib/conversations";
+import type { ProfileChange } from "@/lib/profile";
+import { changeProfile, loadProfile } from "@/lib/profile-store";
 import { getDb } from "@/lib/supabase";
 
 // Zapis rozmów w Supabase. Awaria bazy nie blokuje odpowiedzi agenta.
@@ -44,7 +46,15 @@ export async function POST(req: Request) {
   const body: unknown = await req.json().catch(() => null);
   const mode = readAgentMode(body);
 
-  if (mode === "chat") return handleChat(body, { apiKey, modelId }, undefined, store);
+  if (mode === "chat") {
+    // Świeży profil przed każdą odpowiedzią. Gdy baza nie działa, agent odpowiada bez pamięci.
+    const profile = await (async () => loadProfile(getDb()))().catch((error) => {
+      console.error(error);
+      return null;
+    });
+    const memory = { profile, save: async (change: ProfileChange) => changeProfile(getDb(), change) };
+    return handleChat(body, { apiKey, modelId }, undefined, store, memory);
+  }
   if (mode === "analyze") return handleAnalyze(body, { apiKey, modelId });
 
   return Response.json(
