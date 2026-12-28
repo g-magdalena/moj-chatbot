@@ -75,7 +75,8 @@ export async function handleChat(body: unknown, config: { apiKey: string; modelI
     instructions: buildSystemPrompt(today),
     messages: await convertToModelMessages(messages, { tools }),
     tools,
-    // Model może wykonać kilka kroków: użyć narzędzi, przeczytać wyniki i odpowiedzieć.
+    // Pętla ReAct: pomyśl → użyj narzędzia → zobacz wynik → zdecyduj, co dalej.
+    // Wyniki poprzednich kroków wracają do modelu automatycznie (stan między krokami).
     stopWhen: isStepCount(MAX_AGENT_STEPS),
     // TYMCZASOWO (diagnoza): w logach Vercel widać, których narzędzi użył model.
     // Bez treści rozmowy i bez sekretów.
@@ -96,6 +97,7 @@ export async function handleChat(body: unknown, config: { apiKey: string; modelI
 
   // Liczymy kroki, żeby na końcu wiedzieć, czy agent przerwał przez limit.
   let steps = 0;
+  let stepUsedTool = false;
 
   return createUIMessageStreamResponse({
     stream: toUIMessageStream({
@@ -105,12 +107,14 @@ export async function handleChat(body: unknown, config: { apiKey: string; modelI
       // Identyfikator modelu, który naprawdę odpowiedział, czas pobrania źródeł
       // i informacja, czy agent doszedł do limitu kroków.
       messageMetadata: ({ part }) => {
+        if (part.type === "start-step") stepUsedTool = false;
+        if (part.type === "tool-call") stepUsedTool = true;
         if (part.type === "finish-step") {
           steps += 1;
           return { modelId: part.response.modelId };
         }
         if (part.type === "finish") {
-          return { fetchedAt: Date.now(), stepLimitReached: isStepLimitReached(steps, part.finishReason) };
+          return { fetchedAt: Date.now(), stepLimitReached: isStepLimitReached(steps, stepUsedTool) };
         }
         return undefined;
       },

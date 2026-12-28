@@ -2,13 +2,13 @@
 
 export type AgentMode = "chat" | "analyze";
 
-// Limit kroków agenta: wywołania narzędzi i odpowiedzi modelu łącznie.
-export const MAX_AGENT_STEPS = 5;
+// Limit pętli ReAct: najwyżej tyle kroków modelu na jedno zadanie (razem z odpowiedzią).
+export const MAX_AGENT_STEPS = 6;
 
-// Agent przerwał przez limit, gdy wykonał wszystkie kroki, a ostatni nadal kończył się
-// wywołaniem narzędzia (model chciał działać dalej, ale nie zdążył napisać odpowiedzi).
-export function isStepLimitReached(stepCount: number, finishReason: string, limit = MAX_AGENT_STEPS): boolean {
-  return stepCount >= limit && finishReason === "tool-calls";
+// Agent zatrzymał się na limicie, gdy wykonał wszystkie kroki, a w ostatnim nadal używał
+// narzędzia (chciał działać dalej, ale nie zdążył napisać odpowiedzi).
+export function isStepLimitReached(stepCount: number, lastStepUsedTool: boolean, limit = MAX_AGENT_STEPS): boolean {
+  return stepCount >= limit && lastStepUsedTool;
 }
 
 export function readAgentMode(body: unknown): AgentMode | null {

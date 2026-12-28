@@ -31,6 +31,10 @@ const CHAT_FORMAT = `Format odpowiedzi w czacie:
 
 // Lekcja 3: kiedy i w jakiej kolejności korzystać z narzędzi.
 const SEARCH_RULES = `Zadania złożone:
+- Przy zadaniu złożonym pracuj krok po kroku: użyj narzędzia, przeczytaj wynik i dopiero wtedy
+  zdecyduj o następnym kroku. Nie zgaduj danych, które możesz sprawdzić.
+- Gdy kolejny krok zależy od poprzedniego, użyj w nim dokładnie tej wartości, którą zwróciło
+  narzędzie (np. kursu z narzędzia waluty w obliczeniu kalkulatorem).
 - Przy zadaniu złożonym najpierw zbierz informacje, potem twórz. Na przykład najpierw
   sprawdź pogodę albo wyszukaj fakty, a dopiero potem wygeneruj grafikę lub napisz tekst,
   który z nich korzysta.

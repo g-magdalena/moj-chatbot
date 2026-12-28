@@ -8,6 +8,7 @@ import ReactMarkdown from "react-markdown";
 import { type PreparedImage, prepareImage } from "@/lib/image-client";
 import { type GeneratedImageOutput, withoutGeneratedImageData } from "@/lib/image-tool";
 import { MAX_AGENT_STEPS } from "@/lib/agent-request";
+import { agentSteps, partialFindings } from "@/lib/agent-steps";
 import {
   IMAGE_PROMPT_SUGGESTIONS,
   MAX_IMAGE_PROMPT,
@@ -16,7 +17,7 @@ import {
 } from "@/lib/images";
 import Analysis from "./Analysis";
 import ThemeToggle from "./ThemeToggle";
-import { TOOL_LABELS, usedToolNames } from "@/lib/tool-labels";
+import { TOOL_LABELS } from "@/lib/tool-labels";
 
 type SourcePart = { type: "source-url"; sourceId: string; url: string; title?: string };
 
@@ -237,7 +238,8 @@ export default function Chat() {
             const metadata = message.metadata as
               | { fetchedAt?: number; modelId?: string; stepLimitReached?: boolean }
               | undefined;
-            const tools = message.role === "assistant" ? usedToolNames(message.parts) : [];
+            const steps = message.role === "assistant" ? agentSteps(message.parts) : [];
+            const findings = metadata?.stepLimitReached ? partialFindings(message.parts) : [];
             // Pod odpowiedzią o zdjęciu pokazujemy model, który faktycznie odpowiedział.
             const previous = messages[index - 1];
             const answersPhoto =
@@ -246,14 +248,17 @@ export default function Chat() {
               <Fragment key={message.id}>
                 <div className={`message ${message.role}`}>
                   <strong>{message.role === "user" ? "Ty" : "Chatbot"}</strong>
-                  {tools.length > 0 && (
-                    <div className="tool-labels" aria-label="Użyte narzędzia">
-                      {tools.map((name) => (
-                        <span key={name} className="tool-label">
-                          {TOOL_LABELS[name] ?? `🛠 ${name}`}
-                        </span>
+                  {steps.length > 0 && (
+                    <ol className="tool-labels" aria-label="Kroki agenta">
+                      {steps.map((step) => (
+                        <li key={step.number} className="tool-label">
+                          {step.number}.{" "}
+                          {step.tools
+                            .map(({ name, count }) => (TOOL_LABELS[name] ?? `🛠 ${name}`) + (count > 1 ? ` ×${count}` : ""))
+                            .join(" + ")}
+                        </li>
                       ))}
-                    </div>
+                    </ol>
                   )}
                   {message.parts.map((part, i) => {
                     if (part.type === "file" && part.mediaType.startsWith("image/")) {
@@ -277,9 +282,21 @@ export default function Chat() {
                     );
                   })}
                   {metadata?.stepLimitReached && (
-                    <p className="step-limit" role="status">
-                      Przerwałem po {MAX_AGENT_STEPS} krokach. Spróbuj podzielić zadanie na mniejsze części.
-                    </p>
+                    <div className="step-limit" role="status">
+                      <p>
+                        <b>Zatrzymałem się po {MAX_AGENT_STEPS} krokach.</b>{" "}
+                        {findings.length > 0
+                          ? "Oto, co udało się ustalić:"
+                          : "Nie udało się nic ustalić. Spróbuj podzielić zadanie na mniejsze części."}
+                      </p>
+                      {findings.length > 0 && (
+                        <ul>
+                          {findings.map((finding) => (
+                            <li key={finding}>{finding}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                   )}
                   {sources.length > 0 && <Sources sources={sources} fetchedAt={metadata?.fetchedAt} />}
                   {answersPhoto && metadata?.modelId && <p className="model-id">model: {metadata.modelId}</p>}

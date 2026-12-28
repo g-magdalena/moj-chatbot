@@ -455,6 +455,35 @@ h1 {
 
 /* ---------- Plakietki narzędzi ---------- */
 
+/* Kroki agenta: „1. pogoda → 2. waluty”. Strzałka przed każdym kolejnym krokiem. */
+ol.tool-labels {
+  padding: 0;
+  list-style: none;
+  align-items: center;
+}
+
+ol.tool-labels li + li {
+  position: relative;
+  margin-left: 18px;
+}
+
+ol.tool-labels li + li::before {
+  content: "→";
+  position: absolute;
+  left: -20px;
+  color: var(--muted);
+}
+
+.step-limit p,
+.step-limit ul {
+  margin: 0;
+}
+
+.step-limit ul {
+  margin-top: 6px;
+  padding-left: 20px;
+}
+
 .tool-labels {
   display: flex;
   flex-wrap: wrap;

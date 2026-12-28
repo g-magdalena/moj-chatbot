@@ -7,15 +7,15 @@ import { APICallError } from "ai";
 import { MAX_AGENT_STEPS, isStepLimitReached, readAgentMode } from "./agent-request.ts";
 import { buildSystemPrompt } from "./studio-nova.ts";
 
-test("limit kroków: 5 kroków zakończonych wywołaniem narzędzia to przerwanie", () => {
-  assert.equal(MAX_AGENT_STEPS, 5);
-  assert.equal(isStepLimitReached(5, "tool-calls"), true);
+test("limit kroków: 6 kroków zakończonych użyciem narzędzia to zatrzymanie", () => {
+  assert.equal(MAX_AGENT_STEPS, 6);
+  assert.equal(isStepLimitReached(6, true), true);
 });
 
 test("limit kroków: normalna odpowiedź albo mniej kroków to nie przerwanie", () => {
-  assert.equal(isStepLimitReached(5, "stop"), false, "5. krok to odpowiedź tekstowa");
-  assert.equal(isStepLimitReached(2, "tool-calls"), false, "za mało kroków");
-  assert.equal(isStepLimitReached(1, "stop"), false);
+  assert.equal(isStepLimitReached(6, false), false, "6. krok to odpowiedź tekstowa");
+  assert.equal(isStepLimitReached(2, true), false, "za mało kroków");
+  assert.equal(isStepLimitReached(1, false), false);
 });
 
 test("instrukcja: przy zadaniu złożonym najpierw zbierz informacje, potem twórz", () => {
