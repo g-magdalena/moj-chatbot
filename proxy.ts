@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
-import { loginPath } from "@/lib/login";
+import { loginPath, oauthProblem } from "@/lib/login";
 import { publicSupabaseConfig } from "@/lib/supabase-config";
 
 // Odświeża sesję Supabase i przenosi niezalogowanych na /login.
@@ -37,10 +37,12 @@ export async function proxy(request: NextRequest) {
   // Endpointy same odpowiadają 401. Przekierowanie zepsułoby odpowiedź w JSON.
   if (isLoggedIn || pathname === "/login" || pathname.startsWith("/api/")) return response;
 
-  const params = new URLSearchParams(searchParams);
+  // Gdy Supabase nie zna adresu powrotu, odsyła z błędem na stronę główną.
+  const problem = pathname === "/" ? oauthProblem(searchParams) : null;
+  const params = new URLSearchParams(problem ? undefined : searchParams);
   params.delete("_rsc");
   const query = params.toString();
-  const redirect = NextResponse.redirect(new URL(loginPath(query ? `${pathname}?${query}` : pathname), request.url));
+  const redirect = NextResponse.redirect(new URL(loginPath(query ? `${pathname}?${query}` : pathname, problem ?? undefined), request.url));
   // Usunięte ciasteczka wygasłej sesji muszą dotrzeć do przeglądarki także przy przekierowaniu.
   for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
   redirect.headers.set("Cache-Control", "no-store");
@@ -48,5 +50,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  // /auth/callback samo zakłada sesję i nie może stracić ciasteczka rozpoczętego logowania.
+  matcher: ["/((?!_next/|auth/callback$|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
 };

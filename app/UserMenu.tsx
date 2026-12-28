@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { CurrentUser } from "@/lib/auth";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
+import Avatar from "./Avatar";
 
 // Znika od razu z ekranu, a pełne przeładowanie czyści pamięć strony (rozmowę, historię, profil).
 // `replace` usuwa bieżącą stronę z historii przeglądarki.
@@ -50,8 +51,9 @@ export default function UserMenu({ user }: { user: CurrentUser }) {
 
   return (
     <div className="user-menu">
+      <Avatar url={user.avatarUrl} label={user.name ?? user.email} />
       <span className="user-email" title={user.email}>
-        {user.email}
+        {user.name ?? user.email}
       </span>
       <button type="button" className="secondary" disabled={isBusy} onClick={handleLogout}>
         {isBusy ? "Chwileczkę…" : "Wyloguj"}

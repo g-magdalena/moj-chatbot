@@ -838,6 +838,34 @@ ol.tool-labels li + li::before {
   gap: 8px;
 }
 
+.user-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+
+.login-or {
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+.google-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+}
+
 .user-email {
   max-width: 220px;
   overflow: hidden;

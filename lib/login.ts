@@ -10,16 +10,54 @@ export function safeNextPath(value: unknown): string {
     const url = new URL(value, "http://aplikacja.invalid");
     if (url.origin !== "http://aplikacja.invalid") return "/";
     // „/a/..//zla-strona.pl” po uproszczeniu zaczyna się od „//”, a to już obcy adres.
-    if (url.pathname.startsWith("//") || /^\/(login|api)(\/|$)/.test(url.pathname)) return "/";
+    if (url.pathname.startsWith("//") || /^\/(login|api|auth)(\/|$)/.test(url.pathname)) return "/";
     return url.pathname + url.search;
   } catch {
     return "/";
   }
 }
 
-export function loginPath(next: string): string {
+export function loginPath(next: string, problem?: LoginProblem): string {
   const path = safeNextPath(next);
-  return path === "/" ? "/login" : `/login?next=${encodeURIComponent(path)}`;
+  const params = [path !== "/" && `next=${encodeURIComponent(path)}`, problem && `blad=${problem}`].filter(Boolean);
+  return params.length > 0 ? `/login?${params.join("&")}` : "/login";
+}
+
+// Nieudane logowanie przez Google. W adresie jest tylko krótki kod, więc nikt nie podstawi własnego tekstu.
+const LOGIN_PROBLEMS = {
+  anulowano: "Logowanie przez Google zostało anulowane. Możesz spróbować ponownie albo użyć e-maila i hasła.",
+  rejestracja: "Zakładanie nowych kont jest teraz wyłączone.",
+  google: "Nie udało się zalogować przez Google. Spróbuj ponownie.",
+};
+export type LoginProblem = keyof typeof LOGIN_PROBLEMS;
+
+export function loginProblemMessage(value: unknown): string {
+  return typeof value === "string" && Object.hasOwn(LOGIN_PROBLEMS, value) ? LOGIN_PROBLEMS[value as LoginProblem] : "";
+}
+
+// Błąd, z którym Supabase odsyła do aplikacji. „access_denied” oznacza rezygnację na ekranie Google.
+export function oauthProblem(params: URLSearchParams): LoginProblem | null {
+  const error = params.get("error");
+  const code = params.get("error_code");
+  if (!error && !code) return null;
+  if (code === "signup_disabled") return "rejestracja";
+  return error === "access_denied" && code !== "user_banned" ? "anulowano" : "google";
+}
+
+// Imię i zdjęcie z danych konta. Tylko do wyświetlania: użytkownik może te dane zmienić,
+// więc nigdy nie decydują o dostępie.
+export function accountDetails(metadata: unknown): { name: string | null; avatarUrl: string | null } {
+  const data = (metadata ?? {}) as Record<string, unknown>;
+  const text = (...keys: string[]) => {
+    const found = keys.map((key) => data[key]).find((value) => typeof value === "string" && value.trim());
+    return typeof found === "string" ? found.trim() : null;
+  };
+  const avatarUrl = text("avatar_url", "picture");
+  return {
+    // Google podaje imię razem z nazwiskiem, a agent wita samym imieniem.
+    name: text("full_name", "name")?.split(/\s+/)[0].slice(0, 60) ?? null,
+    avatarUrl: avatarUrl?.startsWith("https://") ? avatarUrl : null,
+  };
 }
 
 export function checkCredentials(email: string, password: string, mode: "login" | "signup"): string | null {

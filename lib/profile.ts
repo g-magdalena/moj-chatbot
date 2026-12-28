@@ -1,5 +1,5 @@
 // Pamięć o użytkowniku (lekcja 5, warsztat 3). Czyste funkcje, bez połączenia z bazą.
-// Do lekcji 7 aplikacja ma jednego właściciela, więc profil jest jeden.
+// Od lekcji 7 każda zalogowana osoba ma własny profil.
 
 export const MAX_NAME = 60;
 export const MAX_FACT_KEY = 40;

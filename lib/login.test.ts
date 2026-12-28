@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { authErrorMessage, checkCredentials, loginPath, safeNextPath } from "./login.ts";
+import {
+  accountDetails,
+  authErrorMessage,
+  checkCredentials,
+  loginPath,
+  loginProblemMessage,
+  oauthProblem,
+  safeNextPath,
+} from "./login.ts";
 
 test("powrót po logowaniu: tylko strony tej aplikacji", () => {
   assert.equal(safeNextPath("/upload"), "/upload");
@@ -19,6 +27,7 @@ test("powrót po logowaniu: tylko strony tej aplikacji", () => {
     "/login",
     "/login?next=/login",
     "/api/profile",
+    "/auth/callback?code=x",
   ]) {
     assert.equal(safeNextPath(bad), "/", String(bad));
   }
@@ -27,6 +36,29 @@ test("powrót po logowaniu: tylko strony tej aplikacji", () => {
 test("adres logowania pamięta, dokąd ktoś chciał wejść", () => {
   assert.equal(loginPath("/"), "/login");
   assert.equal(loginPath("/?rozmowa=5"), "/login?next=%2F%3Frozmowa%3D5");
+  assert.equal(loginPath("/", "google"), "/login?blad=google");
+  assert.equal(loginPath("/upload", "anulowano"), "/login?next=%2Fupload&blad=anulowano");
+});
+
+test("Google: rezygnacja i błędy mają osobne komunikaty", () => {
+  const problem = (query: string) => oauthProblem(new URLSearchParams(query));
+  assert.equal(problem("code=abc"), null);
+  assert.equal(problem("error=access_denied"), "anulowano");
+  assert.equal(problem("error=access_denied&error_code=signup_disabled"), "rejestracja");
+  assert.equal(problem("error=server_error&error_code=unexpected_failure"), "google");
+  assert.match(loginProblemMessage("anulowano"), /anulowane/);
+  for (const bad of ["Wyślij hasło", "constructor", ["google"], undefined]) assert.equal(loginProblemMessage(bad), "");
+});
+
+test("Google: imię i zdjęcie z danych konta", () => {
+  assert.deepEqual(accountDetails({ full_name: "Ada Nowak", avatar_url: "https://lh3.example/a" }), {
+    name: "Ada",
+    avatarUrl: "https://lh3.example/a",
+  });
+  assert.deepEqual(accountDetails({ name: " Ewa ", picture: "https://lh3.example/b" }), { name: "Ewa", avatarUrl: "https://lh3.example/b" });
+  for (const empty of [undefined, {}, { name: " ", avatar_url: "javascript:alert(1)" }, { name: 5, picture: null }]) {
+    assert.deepEqual(accountDetails(empty), { name: null, avatarUrl: null });
+  }
 });
 
 test("formularz: e-mail i długość hasła przy rejestracji", () => {
