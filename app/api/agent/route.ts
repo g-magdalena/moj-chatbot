@@ -1,8 +1,17 @@
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import { handleAnalyze } from "@/lib/agent-analyze";
-import { handleChat } from "@/lib/agent-chat";
+import { type ChatStore, handleChat } from "@/lib/agent-chat";
 import { readAgentMode } from "@/lib/agent-request";
 import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
+import { saveExchange } from "@/lib/conversations";
+import { getDb } from "@/lib/supabase";
+
+// Zapis rozmów w Supabase. Awaria bazy nie blokuje odpowiedzi agenta.
+const store: ChatStore = {
+  save: async (exchange) => saveExchange(getDb(), exchange),
+  keepAlive: (work) => after(() => work),
+};
 
 // Jeden endpoint agenta (lekcja 3, warsztat 3):
 // - mode "chat": rozmowa ze streamingiem i narzędziami,
@@ -35,7 +44,7 @@ export async function POST(req: Request) {
   const body: unknown = await req.json().catch(() => null);
   const mode = readAgentMode(body);
 
-  if (mode === "chat") return handleChat(body, { apiKey, modelId });
+  if (mode === "chat") return handleChat(body, { apiKey, modelId }, undefined, store);
   if (mode === "analyze") return handleAnalyze(body, { apiKey, modelId });
 
   return Response.json(

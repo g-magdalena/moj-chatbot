@@ -7,9 +7,11 @@ import {
   streamText,
   toUIMessageStream,
   type UIMessage,
+  type UIMessageChunk,
 } from "ai";
 import { type AgentLimits, DEFAULT_LIMITS, type RunMetadata, type StopReason, createToolGuard } from "./agent-limits.ts";
 import { MAX_AGENT_STEPS, isStepLimitReached } from "./agent-request.ts";
+import { answerForStorage, readConversationId, textForStorage } from "./conversation-text.ts";
 import { IMAGE_MODEL_ID, onlySafeImageParts } from "./images.ts";
 import { createImageTool } from "./image-tool.ts";
 import { buildSystemPrompt, onlyConversationMessages } from "./studio-nova.ts";
@@ -25,6 +27,13 @@ import {
   wikipedia,
 } from "./tools.ts";
 
+// Zapis rozmowy. Endpoint podaje prawdziwą bazę, testy — atrapę.
+export type ChatStore = {
+  save: (exchange: { conversationId: number | null; question: string; answer: string }) => Promise<number>;
+  // Pilnuje, żeby serwer dokończył zapis, nawet gdy ktoś zamknie kartę.
+  keepAlive: (work: Promise<unknown>) => void;
+};
+
 // Tryb "chat" agenta: rozmowa ze streamingiem i narzędziami.
 // Sesję i konfigurację sprawdza endpoint, zanim wywoła tę funkcję.
 // `limits` zmieniają tylko testy, żeby nie czekać minuty.
@@ -32,6 +41,7 @@ export async function handleChat(
   body: unknown,
   config: { apiKey: string; modelId: string },
   limits: AgentLimits = DEFAULT_LIMITS,
+  store?: ChatStore,
 ) {
   const startedAt = Date.now();
   const taskSignal = AbortSignal.timeout(limits.taskMs);
@@ -137,35 +147,67 @@ export async function handleChat(
     return { fetchedAt: Date.now(), stopReason, stepCount: steps, toolCallCount, durationMs: Date.now() - startedAt };
   };
 
-  return createUIMessageStreamResponse({
-    stream: toUIMessageStream({
-      stream: result.stream,
-      // Źródła z wyszukiwania trafiają do przeglądarki jako części "source-url".
-      sendSources: true,
-      // Identyfikator modelu, który naprawdę odpowiedział, czas pobrania źródeł
-      // i informacja, czy agent doszedł do limitu kroków.
-      messageMetadata: ({ part }): RunMetadata | undefined => {
-        if (part.type === "start-step") {
-          stepUsedTool = false;
-          stepSearched = false;
-        }
-        if (part.type === "source" && !stepSearched) {
-          stepSearched = true;
-          searches += 1;
-        }
-        if (part.type === "tool-call") stepUsedTool = true;
-        if (part.type === "finish-step") {
-          steps += 1;
-          return { modelId: part.response.modelId };
-        }
-        if (part.type === "finish") return summary(false);
-        if (part.type === "abort") return summary(true); // minęło 60 sekund
-        return undefined;
-      },
-      onError: (error) => {
-        console.error(error);
-        return "Model nie odpowiedział. Sprawdź klucz, nazwę modelu i środki na koncie OpenRouter.";
-      },
-    }),
+  let answer = "";
+  const stream = toUIMessageStream({
+    stream: result.stream,
+    // Wywoływane raz, po całej odpowiedzi — także po przerwaniu przez limit czasu.
+    onEnd: ({ responseMessage }) => {
+      answer = answerForStorage(responseMessage.parts, responseMessage.metadata as RunMetadata | undefined);
+    },
+    // Źródła z wyszukiwania trafiają do przeglądarki jako części "source-url".
+    sendSources: true,
+    // Identyfikator modelu, który naprawdę odpowiedział, czas pobrania źródeł
+    // i informacja, czy agent doszedł do limitu kroków.
+    messageMetadata: ({ part }): RunMetadata | undefined => {
+      if (part.type === "start-step") {
+        stepUsedTool = false;
+        stepSearched = false;
+      }
+      if (part.type === "source" && !stepSearched) {
+        stepSearched = true;
+        searches += 1;
+      }
+      if (part.type === "tool-call") stepUsedTool = true;
+      if (part.type === "finish-step") {
+        steps += 1;
+        return { modelId: part.response.modelId };
+      }
+      if (part.type === "finish") return summary(false);
+      if (part.type === "abort") return summary(true); // minęło 60 sekund
+      return undefined;
+    },
+    onError: (error) => {
+      console.error(error);
+      return "Model nie odpowiedział. Sprawdź klucz, nazwę modelu i środki na koncie OpenRouter.";
+    },
   });
+  if (!store) return createUIMessageStreamResponse({ stream });
+
+  const question = textForStorage(messages.findLast((message) => message.role === "user")?.parts ?? []);
+  const conversationId = readConversationId((body as { conversationId?: unknown } | null)?.conversationId);
+
+  // Dwie kopie strumienia: jedna idzie do przeglądarki, drugą serwer czyta do końca sam.
+  // Dzięki temu odświeżenie strony w trakcie odpowiedzi nie przerywa zapisu.
+  const [toBrowser, toStore] = stream.tee();
+  const saved = (async (): Promise<{ conversationId: number | null; saved: boolean }> => {
+    try {
+      const reader = toStore.getReader();
+      while (!(await reader.read()).done);
+      // Gdy model nie odpowiedział, nie ma czego zapisać.
+      if (!question || !answer) return { conversationId, saved: false };
+      return { conversationId: await store.save({ conversationId, question, answer }), saved: true };
+    } catch (error) {
+      console.error(error);
+      return { conversationId, saved: false };
+    }
+  })();
+  store.keepAlive(saved);
+
+  // Po odpowiedzi przeglądarka dostaje numer rozmowy, żeby kolejne wiadomości trafiły do tej samej.
+  const withConversationId = new TransformStream<UIMessageChunk, UIMessageChunk>({
+    async flush(controller) {
+      controller.enqueue({ type: "data-rozmowa", data: await saved, transient: true });
+    },
+  });
+  return createUIMessageStreamResponse({ stream: toBrowser.pipeThrough(withConversationId) });
 }

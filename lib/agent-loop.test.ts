@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { handleChat } from "./agent-chat.ts";
+import { type ChatStore, handleChat } from "./agent-chat.ts";
 import { type AgentLimits, DEFAULT_LIMITS } from "./agent-limits.ts";
 import { agentSteps, partialFindings } from "./agent-steps.ts";
 import { buildSystemPrompt } from "./studio-nova.ts";
@@ -70,6 +70,8 @@ async function runAgent(
   plan: (n: number) => Call[] | "hang",
   limits?: AgentLimits,
   toolApi: () => Promise<Response> = async () => new Response("{}", { status: 500 }),
+  store?: ChatStore,
+  body: object = {},
 ) {
   const requests: { messages: { role: string; content: unknown }[]; tool_choice?: unknown }[] = [];
   let toolApiCalls = 0;
@@ -108,7 +110,7 @@ async function runAgent(
   }) as typeof fetch;
   try {
     const messages = [{ id: "1", role: "user", parts: [{ type: "text", text: "Policz" }] }];
-    const response = await handleChat({ messages }, { apiKey: "test", modelId: "test/model" }, limits);
+    const response = await handleChat({ messages, ...body }, { apiKey: "test", modelId: "test/model" }, limits, store);
     return { stream: await response.text(), requests, toolApiCalls };
   } finally {
     globalThis.fetch = realFetch;
@@ -178,4 +180,56 @@ test("narzędzie: nieudane wywołanie nie jest powtarzane do API", async () => {
 
 test("limity mają wartości z lekcji", () => {
   assert.deepEqual(DEFAULT_LIMITS, { toolCalls: 16, taskMs: 60_000, toolMs: 10_000 });
+});
+
+// Atrapa bazy: zapamiętuje, co i ile razy zapisano.
+function fakeStore(save: ChatStore["save"] = async ({ conversationId }) => conversationId ?? 7) {
+  const saves: Parameters<ChatStore["save"]>[0][] = [];
+  const work: Promise<unknown>[] = [];
+  const store: ChatStore = {
+    save: (exchange) => {
+      saves.push(exchange);
+      return save(exchange);
+    },
+    keepAlive: (promise) => work.push(promise),
+  };
+  return { store, saves, work };
+}
+
+test("zapis: jedna wymiana po całej odpowiedzi, a przeglądarka dostaje numer rozmowy", async () => {
+  const { store, saves } = fakeStore();
+
+  const { stream } = await runAgent((n) => (n === 1 ? [add(1)] : []), undefined, undefined, store);
+
+  assert.deepEqual(saves, [{ conversationId: null, question: "Policz", answer: "Gotowe." }]);
+  assert.match(stream, /"type":"data-rozmowa","data":\{"conversationId":7,"saved":true\}/);
+});
+
+test("zapis: kolejna wiadomość trafia do tej samej rozmowy", async () => {
+  const { store, saves } = fakeStore();
+
+  await runAgent(() => [], undefined, undefined, store, { conversationId: 3 });
+
+  assert.equal(saves.length, 1);
+  assert.equal(saves[0].conversationId, 3);
+});
+
+test("zapis: awaria bazy nie psuje odpowiedzi", async () => {
+  const { store } = fakeStore(async () => {
+    throw new Error("baza nie działa");
+  });
+
+  const { stream } = await runAgent(() => [], undefined, undefined, store);
+
+  assert.match(stream, /Gotowe\./);
+  assert.match(stream, /"saved":false/);
+});
+
+test("zapis: zatrzymanie na limicie kroków zapisuje to, co ustalono", async () => {
+  const { store, saves } = fakeStore();
+
+  await runAgent((n) => [add(n)], undefined, undefined, store);
+
+  assert.match(saves[0].answer, /Zatrzymałem się po 6 krokach/);
+  assert.match(saves[0].answer, /1 \+ 1 = 2/);
 });

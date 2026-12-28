@@ -176,6 +176,7 @@ button {
 
 .top {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
@@ -185,9 +186,9 @@ button {
 
 .top-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  flex: none;
 }
 
 .theme-toggle {
@@ -1096,4 +1097,37 @@ ol.tool-labels li + li::before {
 
 .trip-summary p {
   margin: 0;
+}
+
+/* ---------- Historia rozmów ---------- */
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-list a {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.history-list a:hover {
+  border-color: var(--link);
+}
+
+.history-list span {
+  color: var(--muted);
+  font-size: 0.85rem;
 }

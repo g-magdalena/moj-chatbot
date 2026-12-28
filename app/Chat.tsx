@@ -1,7 +1,7 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport } from "ai";
+import { DefaultChatTransport, type UIMessage } from "ai";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -102,8 +102,80 @@ function Sources({ sources, fetchedAt }: { sources: SourcePart[]; fetchedAt?: nu
   );
 }
 
+// Adres pamięta otwartą rozmowę (/?rozmowa=5), więc F5 wraca do tej samej.
+function setUrl(conversation: number | "nowa") {
+  window.history.replaceState(null, "", `/?rozmowa=${conversation}`);
+}
+
+type LoadedConversation = { id: number; messages: { id: number; role: "user" | "assistant"; content: string }[] };
+
 export default function Chat() {
-  const { messages, sendMessage, status, error } = useChat({ transport: agentTransport });
+  // Numer rozmowy w bazie. null = nowa rozmowa, powstanie po pierwszej odpowiedzi.
+  const conversationId = useRef<number | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [notice, setNotice] = useState("");
+
+  const { messages, sendMessage, setMessages, clearError, status, error } = useChat({
+    transport: agentTransport,
+    // Serwer po zapisie odsyła numer rozmowy.
+    onData: (part) => {
+      if (part.type !== "data-rozmowa") return;
+      const result = part.data as { conversationId: number | null; saved: boolean };
+      if (result.saved && result.conversationId !== null) {
+        conversationId.current = result.conversationId;
+        setUrl(result.conversationId);
+      } else {
+        setNotice("Ta wymiana nie została zapisana w historii. Po odświeżeniu strony zniknie.");
+      }
+    },
+  });
+
+  // Po wejściu na stronę wczytujemy rozmowę z adresu albo ostatnią zapisaną.
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("rozmowa");
+    if (wanted === "nowa") {
+      setIsLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    (async () => {
+      try {
+        const query = wanted ? `?id=${encodeURIComponent(wanted)}` : "";
+        const res = await fetch(`/api/conversations${query}`, { signal: controller.signal });
+        const data = (await res.json()) as { conversation?: LoadedConversation | null; message?: string };
+        if (!res.ok) throw new Error(data.message);
+        if (data.conversation) {
+          conversationId.current = data.conversation.id;
+          setUrl(data.conversation.id);
+          setMessages(
+            data.conversation.messages.map(
+              ({ id, role, content }): UIMessage => ({ id: `db-${id}`, role, parts: [{ type: "text", text: content }] }),
+            ),
+          );
+        }
+      } catch (problem) {
+        if (controller.signal.aborted) return;
+        setNotice(`${(problem as Error).message || "Nie udało się wczytać rozmowy."} Możesz zacząć nową.`);
+      }
+      if (!controller.signal.aborted) setIsLoading(false);
+    })();
+    return () => controller.abort();
+  }, [setMessages]);
+
+  // Stara rozmowa zostaje w bazie. Nowa powstanie dopiero po pierwszej odpowiedzi.
+  function handleNewConversation() {
+    if (isBusy) return;
+    conversationId.current = null;
+    setMessages([]);
+    clearError();
+    setNotice("");
+    setInput("");
+    setPhoto(null);
+    setPhotoError("");
+    setMode("chat");
+    setUrl("nowa");
+  }
+
   const [input, setInput] = useState("");
   const [mode, setMode] = useState<"chat" | "analysis">("chat");
   const router = useRouter();
@@ -115,7 +187,7 @@ export default function Chat() {
   // podwójne kliknięcie nie wyśle dwóch zleceń.
   const sendingRef = useRef(false);
 
-  const isBusy = status === "submitted" || status === "streaming";
+  const isBusy = isLoading || status === "submitted" || status === "streaming";
   const isEmpty = input.trim() === "";
 
   useEffect(() => {
@@ -140,7 +212,8 @@ export default function Chat() {
   function send(message: Parameters<typeof sendMessage>[0]) {
     if (isBusy || sendingRef.current) return;
     sendingRef.current = true;
-    sendMessage(message);
+    setNotice("");
+    sendMessage(message, { body: { conversationId: conversationId.current } });
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -204,6 +277,12 @@ export default function Chat() {
         </div>
         <div className="top-actions">
           <ThemeToggle />
+          <button type="button" className="secondary" disabled={isBusy} onClick={handleNewConversation}>
+            Nowa rozmowa
+          </button>
+          <Link className="secondary" href="/history">
+            Historia
+          </Link>
           <Link className="secondary" href="/dashboard">
             Podróże
           </Link>
@@ -324,6 +403,12 @@ export default function Chat() {
             );
           })}
 
+          {isLoading && (
+            <p className="status" role="status">
+              Wczytuję rozmowę…
+            </p>
+          )}
+
           {isWaitingForText && (
             <p className="typing" role="status">
               <span className="typing-dots" aria-hidden="true">
@@ -338,6 +423,12 @@ export default function Chat() {
           {error && (
             <p className="error" role="alert">
               {error.message || "Coś poszło nie tak. Spróbuj ponownie."}
+            </p>
+          )}
+
+          {notice && !error && (
+            <p className="step-limit" role="status">
+              {notice}
             </p>
           )}
         </section>
