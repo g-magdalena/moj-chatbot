@@ -24,10 +24,11 @@ export async function listDocuments(db: SupabaseClient): Promise<DocumentSummary
   }));
 }
 
-// Fragmenty znikają razem z dokumentem (ON DELETE CASCADE).
-export async function deleteDocuments(db: SupabaseClient, ids: number[]): Promise<void> {
-  const { error } = await db.from("documents").delete().in("id", ids);
+// Fragmenty znikają razem z dokumentem (ON DELETE CASCADE). Zwraca liczbę usuniętych dokumentów.
+export async function deleteDocuments(db: SupabaseClient, ids: number[]): Promise<number> {
+  const { data, error } = await db.from("documents").delete().in("id", ids).select("id");
   if (error) throw new Error(`Nie usunięto dokumentu: ${error.message}`);
+  return data.length;
 }
 
 async function idsWithTitle(db: SupabaseClient, title: string): Promise<number[]> {

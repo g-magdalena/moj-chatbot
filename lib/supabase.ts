@@ -1,25 +1,23 @@
 import { type SupabaseClient, createClient } from "@supabase/supabase-js";
+import { publicSupabaseConfig } from "./supabase-config";
 
-// Jedyne miejsce, które łączy się z bazą Supabase. Tylko dla serwera: klucz secret omija RLS,
-// więc nie wolno importować tego pliku w komponentach "use client" ani używać NEXT_PUBLIC_.
+// Jedyne miejsce, które łączy się z tabelami w Supabase. Tylko dla serwera.
+// Baza widzi zapytanie jako zalogowaną osobę, więc RLS przepuszcza wyłącznie jej wiersze.
+// Klucza secret, który omija RLS, aplikacja nie używa.
 
 const DB_TIMEOUT_MS = 10_000;
-let client: SupabaseClient | null = null;
 
-export function getDb(): SupabaseClient {
+// Nowy klient dla każdego zapytania i dla jednej osoby. Token jest już sprawdzony (lib/auth.ts).
+export function createUserDb(accessToken: string): SupabaseClient {
   if (typeof window !== "undefined") throw new Error("Baza jest dostępna tylko na serwerze.");
-  if (client) return client;
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SECRET_KEY;
-  if (!url || !key) throw new Error("Brak konfiguracji bazy: uzupełnij SUPABASE_URL i SUPABASE_SECRET_KEY.");
-  client = createClient(url, key, {
-    // Serwer nie loguje się jako użytkownik, więc nie trzyma sesji Supabase.
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  const config = publicSupabaseConfig();
+  if (!config) throw new Error("Brak konfiguracji bazy: uzupełnij NEXT_PUBLIC_SUPABASE_URL i klucz publishable.");
+  return createClient(config.url, config.key, {
+    accessToken: async () => accessToken,
     global: {
       // Zawsze świeże dane i limit czasu, żeby awaria bazy nie zawiesiła czatu.
       fetch: (input, init) =>
         fetch(input, { ...init, cache: "no-store", signal: init?.signal ?? AbortSignal.timeout(DB_TIMEOUT_MS) }),
     },
   });
-  return client;
 }

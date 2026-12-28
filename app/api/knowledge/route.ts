@@ -1,20 +1,18 @@
-import { getCurrentUser } from "@/lib/auth";
+import { getUserSession } from "@/lib/auth";
 import { checkDocument } from "@/lib/chunks";
 import { createEmbedder } from "@/lib/embeddings";
 import { deleteDocuments, importDocument } from "@/lib/knowledge";
 import type { ImportEvent } from "@/lib/knowledge-types";
-import { getDb } from "@/lib/supabase";
 
 // Baza wiedzy: POST importuje dokument i na bieżąco zgłasza etapy, DELETE ?id=N usuwa dokument.
 // Każda metoda najpierw sprawdza sesję, zanim dotknie bazy albo modelu.
-async function sessionError(): Promise<Response | null> {
-  if (await getCurrentUser()) return null;
+function sessionError(): Response {
   return Response.json({ message: "Sesja wygasła. Odśwież stronę i zaloguj się." }, { status: 401 });
 }
 
 export async function POST(req: Request) {
-  const denied = await sessionError();
-  if (denied) return denied;
+  const session = await getUserSession();
+  if (!session) return sessionError();
 
   const body: unknown = await req.json().catch(() => null);
   const checked = checkDocument(body);
@@ -39,7 +37,7 @@ export async function POST(req: Request) {
         if (open) controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       };
       try {
-        await importDocument(getDb(), createEmbedder({ apiKey, modelId }), { ...checked.document, replace }, report);
+        await importDocument(session.db, createEmbedder({ apiKey, modelId }), { ...checked.document, replace }, report);
       } catch (error) {
         console.error(error);
         report({ type: "blad", stage: "dziele", message: "Baza wiedzy jest niedostępna. Spróbuj ponownie za chwilę." });
@@ -56,15 +54,18 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
-  const denied = await sessionError();
-  if (denied) return denied;
+  const session = await getUserSession();
+  if (!session) return sessionError();
 
   const id = Number(new URL(req.url).searchParams.get("id"));
   if (!Number.isSafeInteger(id) || id <= 0) {
     return Response.json({ message: "Nieprawidłowy numer dokumentu." }, { status: 400 });
   }
   try {
-    await deleteDocuments(getDb(), [id]);
+    // Cudzego dokumentu baza nie usunie i nie powie, że istnieje.
+    if ((await deleteDocuments(session.db, [id])) === 0) {
+      return Response.json({ message: "Nie znaleziono dokumentu." }, { status: 404 });
+    }
     return Response.json({ ok: true });
   } catch (error) {
     console.error(error);

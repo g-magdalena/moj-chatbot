@@ -1,6 +1,5 @@
 // Narzędzie „notatki” (lekcja 4). Na razie notatki są w pamięci serwera:
 // znikną po restarcie albo gdy Vercel uruchomi nową instancję funkcji.
-// Bazę danych dodamy na następnej lekcji.
 
 import { fetchedAtLabel } from "./http.ts";
 
@@ -39,5 +38,13 @@ export function createNotesStore(now: () => Date = () => new Date()) {
   };
 }
 
-// Wspólny magazyn aplikacji (jedno hasło = jeden zespół, więc jedna lista notatek).
-export const handleNotes = createNotesStore();
+export type NotesStore = ReturnType<typeof createNotesStore>;
+
+// Każda osoba ma własną listę. Klucz to identyfikator ze sprawdzonej sesji.
+const stores = new Map<string, NotesStore>();
+
+export function notesFor(userId: string): NotesStore {
+  let store = stores.get(userId);
+  if (!store) stores.set(userId, (store = createNotesStore()));
+  return store;
+}

@@ -1,10 +1,10 @@
 import { handleAnalyze } from "@/lib/agent-analyze";
-import { getCurrentUser } from "@/lib/auth";
+import { getUserSession } from "@/lib/auth";
 
 // STARY endpoint analizy — do usunięcia, gdy /api/agent działa na Vercel.
 // Korzysta z tej samej logiki co /api/agent (mode "analyze").
 export async function POST(req: Request) {
-  if (!(await getCurrentUser())) {
+  if (!(await getUserSession())) {
     return Response.json(
       { ok: false, code: "session", message: "Sesja wygasła albo nie ma zalogowanej osoby. Odśwież stronę i zaloguj się." },
       { status: 401 },

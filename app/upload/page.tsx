@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { requireSession } from "@/lib/auth";
 import { type DocumentSummary, listDocuments } from "@/lib/knowledge";
-import { getDb } from "@/lib/supabase";
 import ThemeToggle from "../ThemeToggle";
 import UserMenu from "../UserMenu";
 import DocumentList from "./DocumentList";
@@ -12,11 +11,11 @@ export const metadata: Metadata = { title: "Baza wiedzy" };
 
 export default async function UploadPage() {
   // Najpierw sesja. Bez niej nie dotykamy bazy.
-  const user = await requireUser("/upload");
+  const { user, db } = await requireSession("/upload");
 
   let documents: DocumentSummary[] | null = null;
   try {
-    documents = await listDocuments(getDb());
+    documents = await listDocuments(db);
   } catch (error) {
     console.error(error);
   }

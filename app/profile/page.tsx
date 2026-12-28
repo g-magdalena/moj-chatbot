@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { requireSession } from "@/lib/auth";
 import type { Profile } from "@/lib/profile";
 import { loadProfile } from "@/lib/profile-store";
-import { getDb } from "@/lib/supabase";
 import ThemeToggle from "../ThemeToggle";
 import UserMenu from "../UserMenu";
 import ProfileEditor from "./ProfileEditor";
@@ -12,11 +11,11 @@ export const metadata: Metadata = { title: "Profil" };
 
 export default async function ProfilePage() {
   // Najpierw sesja. Bez niej nie dotykamy bazy.
-  const user = await requireUser("/profile");
+  const { user, db } = await requireSession("/profile");
 
   let profile: Profile | null = null;
   try {
-    profile = await loadProfile(getDb());
+    profile = await loadProfile(db);
   } catch (error) {
     console.error(error);
   }

@@ -5,7 +5,7 @@ import { checkCompany } from "./company.ts";
 import { getCurrency } from "./currency.ts";
 import { MAX_YEAR, MIN_YEAR, getHolidays } from "./holidays.ts";
 import { fetchedAtLabel } from "./http.ts";
-import { MAX_NOTE_LENGTH, handleNotes } from "./notes.ts";
+import { MAX_NOTE_LENGTH, type NotesStore } from "./notes.ts";
 import { getTimeInZone } from "./time.ts";
 import { getWeather } from "./weather.ts";
 import { getWikipediaSummary } from "./wikipedia.ts";
@@ -109,7 +109,8 @@ export const czas = tool({
   execute: async ({ strefa }) => getTimeInZone({ strefa }),
 });
 
-export const notatki = tool({
+// Lista notatek należy do jednej osoby, więc narzędzie powstaje dla konkretnego użytkownika.
+export const createNotesTool = (handle: NotesStore) => tool({
   description:
     "Zapisuje krótką notatkę albo pokazuje wszystkie zapisane notatki. " +
     "Użyj, gdy użytkownik prosi „zapisz”, „zanotuj”, „pokaż moje notatki”. " +
@@ -120,7 +121,7 @@ export const notatki = tool({
     akcja: z.enum(["zapisz", "pokaz"]).describe("zapisz — dodaj notatkę; pokaz — pokaż wszystkie notatki."),
     tresc: z.string().max(MAX_NOTE_LENGTH).optional().describe("Treść notatki (tylko dla akcji zapisz)."),
   }),
-  execute: async ({ akcja, tresc }) => handleNotes({ akcja, tresc }),
+  execute: async ({ akcja, tresc }) => handle({ akcja, tresc }),
 });
 
 // Dziewiąte narzędzie (lekcja 4, poziom dla szybkich), pasujące do obsługi klientów Studio Nova.
@@ -142,7 +143,7 @@ export const REQUIRED_ENV = [
   "OPENROUTER_API_KEY",
   "OPENROUTER_MODEL",
   "NEXT_PUBLIC_SUPABASE_URL",
-  "SUPABASE_SECRET_KEY",
+  "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
 ] as const;
 
 export function diagnose(

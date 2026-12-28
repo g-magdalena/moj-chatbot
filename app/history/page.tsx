@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { requireSession } from "@/lib/auth";
 import { type ConversationSummary, listConversations } from "@/lib/conversations";
-import { getDb } from "@/lib/supabase";
 import ThemeToggle from "../ThemeToggle";
 import UserMenu from "../UserMenu";
 
@@ -20,11 +19,11 @@ function messagesLabel(count: number): string {
 
 export default async function HistoryPage() {
   // Najpierw sesja. Bez niej nie dotykamy bazy.
-  const user = await requireUser("/history");
+  const { user, db } = await requireSession("/history");
 
   let conversations: ConversationSummary[] | null = null;
   try {
-    conversations = await listConversations(getDb());
+    conversations = await listConversations(db);
   } catch (error) {
     console.error(error);
   }

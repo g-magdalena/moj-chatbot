@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireUser } from "@/lib/auth";
+import { requireSession } from "@/lib/auth";
 import { isSourceId } from "@/lib/travel-types";
 import Dashboard from "./Dashboard";
 
@@ -11,7 +11,7 @@ export default async function DashboardPage({
 }: {
   searchParams: Promise<{ awaria?: string | string[] }>;
 }) {
-  const user = await requireUser("/dashboard");
+  const { user } = await requireSession("/dashboard");
 
   // Tryb testowy z lekcji: /dashboard?awaria=waluty celowo wyłącza jedno źródło.
   const { awaria } = await searchParams;

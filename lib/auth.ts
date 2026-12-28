@@ -1,17 +1,21 @@
 import { createServerClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { loginPath } from "./login";
+import { createUserDb } from "./supabase";
 import { publicSupabaseConfig } from "./supabase-config";
 
 // Jedyne miejsce, które ustala na serwerze, kim jest użytkownik.
 // Identyfikator pochodzi wyłącznie ze sprawdzonej sesji, nigdy z zapytania ani od modelu.
 
 export type CurrentUser = { id: string; email: string };
+// `db` działa z uprawnieniami tej osoby: baza pokazuje i zmienia tylko jej wiersze.
+export type UserSession = { user: CurrentUser; db: SupabaseClient };
 
-// Klient działający jako zalogowana osoba (klucz publishable + jej sesja z ciasteczek).
+// Klient logowania, który zna sesję z ciasteczek.
 // Nowy przy każdym zapytaniu, żeby sesje różnych osób nigdy się nie zmieszały.
-export async function createUserClient() {
+async function createAuthClient() {
   const config = publicSupabaseConfig();
   if (!config) return null;
   const cookieStore = await cookies();
@@ -29,15 +33,19 @@ export async function createUserClient() {
   });
 }
 
-// getClaims sprawdza podpis i ważność sesji. Samo ciasteczko można podrobić.
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+// getSession tylko odczytuje ciasteczko, a to można podrobić. Dlatego getClaims sprawdza podpis
+// i ważność dokładnie tego tokenu, z którym potem pytamy bazę.
+export async function getUserSession(): Promise<UserSession | null> {
   // Poza try: Next.js zgłasza tędy własny sygnał, że strona zależy od ciasteczek.
-  const client = await createUserClient();
+  const client = await createAuthClient();
   if (!client) return null;
   try {
-    const claims = (await client.auth.getClaims()).data?.claims;
+    const token = (await client.auth.getSession()).data.session?.access_token;
+    if (!token) return null;
+    const claims = (await client.auth.getClaims(token)).data?.claims;
     if (!claims?.sub) return null;
-    return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : "" };
+    const user = { id: claims.sub, email: typeof claims.email === "string" ? claims.email : "" };
+    return { user, db: createUserDb(token) };
   } catch (error) {
     // Wątpliwość oznacza brak dostępu.
     console.error(error);
@@ -46,6 +54,6 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 }
 
 // Dla stron: niezalogowana osoba trafia na /login, a po zalogowaniu wraca.
-export async function requireUser(path: string): Promise<CurrentUser> {
-  return (await getCurrentUser()) ?? redirect(loginPath(path));
+export async function requireSession(path: string): Promise<UserSession> {
+  return (await getUserSession()) ?? redirect(loginPath(path));
 }

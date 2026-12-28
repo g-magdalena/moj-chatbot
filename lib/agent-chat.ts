@@ -15,14 +15,15 @@ import { answerForStorage, readConversationId, textForStorage } from "./conversa
 import { IMAGE_MODEL_ID, onlySafeImageParts } from "./images.ts";
 import { createImageTool } from "./image-tool.ts";
 import { type SearchKnowledge, createKnowledgeTool } from "./knowledge-search.ts";
+import { type NotesStore, createNotesStore } from "./notes.ts";
 import { type Profile, buildProfilePrompt } from "./profile.ts";
 import { type SaveProfile, createProfileTool } from "./profile-tool.ts";
 import { buildSystemPrompt, onlyConversationMessages } from "./studio-nova.ts";
 import {
   createDiagnosticsTool,
+  createNotesTool,
   czas,
   kalkulator,
-  notatki,
   pogoda,
   sprawdzFirme,
   swieta,
@@ -50,6 +51,7 @@ export async function handleChat(
   store?: ChatStore,
   memory?: ChatMemory,
   search?: SearchKnowledge,
+  notes: NotesStore = createNotesStore(),
 ) {
   const startedAt = Date.now();
   const taskSignal = AbortSignal.timeout(limits.taskMs);
@@ -73,7 +75,7 @@ export async function handleChat(
     wikipedia, // polska Wikipedia
     kalkulator, // obliczenia bez wykonywania kodu
     czas, // dowolna strefa czasowa
-    notatki, // w pamięci serwera
+    notatki: createNotesTool(notes), // w pamięci serwera, osobno dla każdej osoby
     sprawdzFirme, // Biała lista VAT (Ministerstwo Finansów)
     diagnostyka: createDiagnosticsTool({
       modelId: config.modelId,

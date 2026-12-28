@@ -1,10 +1,10 @@
 import { handleChat } from "@/lib/agent-chat";
-import { getCurrentUser } from "@/lib/auth";
+import { getUserSession } from "@/lib/auth";
 
 // STARY endpoint czatu — do usunięcia, gdy /api/agent działa na Vercel.
 // Korzysta z tej samej logiki co /api/agent (mode "chat").
 export async function POST(req: Request) {
-  if (!(await getCurrentUser())) {
+  if (!(await getUserSession())) {
     return new Response("Sesja wygasła albo nie ma zalogowanej osoby. Odśwież stronę i zaloguj się.", {
       status: 401,
     });

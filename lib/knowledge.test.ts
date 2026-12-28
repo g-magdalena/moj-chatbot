@@ -70,7 +70,7 @@ function fakeDb(failOn?: (method: string, table: string, call: number) => boolea
           const ids = url.searchParams.get("id")!.replace(/^in\.\(|\)$/g, "").split(",").map(Number);
           tables.documents = tables.documents.filter((row) => !ids.includes(row.id));
           tables.chunks = tables.chunks.filter((row) => !ids.includes(row.document_id as number));
-          return new Response(null, { status: 204 });
+          return new Response(JSON.stringify(ids.map((id) => ({ id }))));
         }
         return new Response(
           JSON.stringify(

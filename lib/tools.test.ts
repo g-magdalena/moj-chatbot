@@ -62,10 +62,10 @@ test("diagnostyka: pokazuje tylko tak/nie dla zmiennych, nigdy ich wartości", (
     OPENROUTER_API_KEY: "tak",
     OPENROUTER_MODEL: "tak",
     NEXT_PUBLIC_SUPABASE_URL: "tak",
-    SUPABASE_SECRET_KEY: "nie",
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "nie",
   });
   assert.equal(result.gotowe, false);
-  assert.equal(result.podsumowanie, "Brakuje ustawień: SUPABASE_SECRET_KEY.");
+  assert.equal(result.podsumowanie, "Brakuje ustawień: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.");
   assert.equal(result.limitKrokow, 5);
   assert.equal(result.liczbaNarzedzi, 2);
   const text = JSON.stringify(result);

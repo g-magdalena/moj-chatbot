@@ -47,6 +47,13 @@ export async function latestConversationId(db: SupabaseClient): Promise<number |
   return (data?.conversation_id as number | undefined) ?? null;
 }
 
+// Czy ta rozmowa należy do zalogowanej osoby. Cudzych baza nie pokazuje.
+export async function hasConversation(db: SupabaseClient, id: number): Promise<boolean> {
+  const { data, error } = await db.from("conversations").select("id").eq("id", id).maybeSingle();
+  if (error) throw new Error(`Nie sprawdzono rozmowy: ${error.message}`);
+  return data !== null;
+}
+
 export async function loadConversation(db: SupabaseClient, id: number): Promise<StoredConversation | null> {
   const conversation = await db.from("conversations").select("id, title").eq("id", id).maybeSingle();
   if (conversation.error) throw new Error(`Nie odczytano rozmowy: ${conversation.error.message}`);

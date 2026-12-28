@@ -71,16 +71,19 @@ test("strona profilu: tylko znane akcje", () => {
 
 // Prawdziwa biblioteka Supabase z tabelą w pamięci i opóźnieniem jak w sieci.
 function fakeTable() {
-  const rows = new Map<number, Record<string, unknown>>();
+  const rows = new Map<string, Record<string, unknown>>();
   const db = createClient("https://test.supabase.co", "test", {
     auth: { persistSession: false },
     global: {
-      fetch: async (_input, init) => {
+      fetch: async (input, init) => {
         const snapshot = [...rows.values()];
         await new Promise((resolve) => setTimeout(resolve, 5));
         if (init?.method !== "POST") return new Response(JSON.stringify(snapshot));
+        // Właściciela wpisuje baza, a drugi zapis trafia w ten sam wiersz dzięki on_conflict.
+        assert.equal(new URL(String(input)).searchParams.get("on_conflict"), "user_id");
         const row = JSON.parse(String(init.body));
-        rows.set(row.id, { ...rows.get(row.id), ...row });
+        assert.ok(!("user_id" in row) && !("id" in row));
+        rows.set("ja", { ...rows.get("ja"), ...row });
         return new Response(null, { status: 201 });
       },
     },
@@ -92,7 +95,7 @@ test("profil to zawsze jeden wiersz", async () => {
   const { db, rows } = fakeTable();
   await changeProfile(db, { name: "Ada" });
   await changeProfile(db, { name: "Ewa", set: [{ nazwa: "miasto", wartosc: "Toruń" }] });
-  assert.deepEqual([...rows.values()], [{ id: 1, name: "Ewa", preferences: { miasto: "Toruń" } }]);
+  assert.deepEqual([...rows.values()], [{ name: "Ewa", preferences: { miasto: "Toruń" } }]);
 });
 
 const run = (tool: ReturnType<typeof createProfileTool>, input: object) =>
@@ -109,7 +112,7 @@ test("zapiszProfil: trzy równoległe wywołania zapisują wszystkie trzy fakty"
   ]);
 
   assert.deepEqual([...rows.values()], [
-    { id: 1, name: "Ada", preferences: { miasto: "Toruń", "ulubione jedzenie": "pierogi" } },
+    { name: "Ada", preferences: { miasto: "Toruń", "ulubione jedzenie": "pierogi" } },
   ]);
 });
 

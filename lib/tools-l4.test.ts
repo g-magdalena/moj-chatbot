@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { calculate } from "./calculator.ts";
 import { getCurrency } from "./currency.ts";
-import { createNotesStore } from "./notes.ts";
+import { createNotesStore, notesFor } from "./notes.ts";
 import { getWikipediaSummary, shortenSummary } from "./wikipedia.ts";
 
 const NOW = () => new Date("2026-11-28T16:40:00Z"); // 17:40 w Polsce
@@ -193,6 +193,17 @@ test("notatki: zapisz i pokaż", () => {
     ["sprawdzić ceny lotów do Lizbony"],
   );
   assert.ok(list.uwaga.includes("pamięci serwera"));
+});
+
+test("notatki: każda osoba ma własną listę", () => {
+  notesFor("osoba-a")({ akcja: "zapisz", tresc: "tajne A" });
+
+  const other = notesFor("osoba-b")({ akcja: "pokaz" });
+  const own = notesFor("osoba-a")({ akcja: "pokaz" });
+
+  assert.ok("notatki" in other && "notatki" in own);
+  assert.equal(other.notatki.length, 0);
+  assert.equal(own.notatki[0].tresc, "tajne A");
 });
 
 test("notatki: pusta i za długa notatka dają komunikat", () => {
