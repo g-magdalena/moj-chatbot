@@ -17,6 +17,7 @@ import {
   downloadFilename,
   validateImageFile,
 } from "@/lib/images";
+import { type Fragment as KnowledgeFragment, citedFragments } from "@/lib/knowledge-sources";
 import type { Profile } from "@/lib/profile";
 import Analysis from "./Analysis";
 import ThemeToggle from "./ThemeToggle";
@@ -83,6 +84,25 @@ function ExternalLink({ node: _node, ...props }: React.ComponentProps<"a"> & { n
 }
 
 // Lista „Źródła” pod odpowiedzią: tytuł, klikalny link i czas pobrania.
+// Źródła z bazy wiedzy: tytuł, podobieństwo i dokładny tekst fragmentu.
+function KnowledgeSources({ fragments }: { fragments: KnowledgeFragment[] }) {
+  return (
+    <div className="knowledge-sources">
+      <strong>Źródła z bazy wiedzy</strong>
+      {fragments.map((fragment) => (
+        <details key={fragment.tytul + fragment.tresc}>
+          <summary>
+            <b>{fragment.tytul}</b>
+            <span>podobieństwo {Math.round(fragment.podobienstwo * 100)}%</span>
+            <span className="toggle" />
+          </summary>
+          <p>{fragment.tresc}</p>
+        </details>
+      ))}
+    </div>
+  );
+}
+
 function Sources({ sources, fetchedAt }: { sources: SourcePart[]; fetchedAt?: number }) {
   // To samo źródło może przyjść kilka razy (np. w kolejnych krokach modelu).
   const unique = sources.filter((s, i) => sources.findIndex((o) => o.url === s.url) === i);
@@ -349,6 +369,7 @@ export default function Chat() {
         <section className="messages" aria-label="Rozmowa">
           {messages.map((message, index) => {
             const sources = message.parts.filter((part): part is SourcePart => part.type === "source-url");
+            const fragments = message.role === "assistant" ? citedFragments(message.parts) : [];
             const metadata = message.metadata as RunMetadata | undefined;
             const steps = message.role === "assistant" ? agentSteps(message.parts) : [];
             const findings = metadata?.stopReason === "steps" || metadata?.stopReason === "time" ? partialFindings(message.parts) : [];
@@ -419,6 +440,7 @@ export default function Chat() {
                       )}
                     </div>
                   )}
+                  {fragments.length > 0 && <KnowledgeSources fragments={fragments} />}
                   {sources.length > 0 && <Sources sources={sources} fetchedAt={metadata?.fetchedAt} />}
                   {answersPhoto && metadata?.modelId && <p className="model-id">model: {metadata.modelId}</p>}
                   {metadata?.durationMs !== undefined && (

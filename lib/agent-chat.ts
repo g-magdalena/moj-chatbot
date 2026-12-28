@@ -14,6 +14,7 @@ import { MAX_AGENT_STEPS, isStepLimitReached } from "./agent-request.ts";
 import { answerForStorage, readConversationId, textForStorage } from "./conversation-text.ts";
 import { IMAGE_MODEL_ID, onlySafeImageParts } from "./images.ts";
 import { createImageTool } from "./image-tool.ts";
+import { type SearchKnowledge, createKnowledgeTool } from "./knowledge-search.ts";
 import { type Profile, buildProfilePrompt } from "./profile.ts";
 import { type SaveProfile, createProfileTool } from "./profile-tool.ts";
 import { buildSystemPrompt, onlyConversationMessages } from "./studio-nova.ts";
@@ -48,6 +49,7 @@ export async function handleChat(
   limits: AgentLimits = DEFAULT_LIMITS,
   store?: ChatStore,
   memory?: ChatMemory,
+  search?: SearchKnowledge,
 ) {
   const startedAt = Date.now();
   const taskSignal = AbortSignal.timeout(limits.taskMs);
@@ -78,6 +80,8 @@ export async function handleChat(
       toolNames: (): string[] => Object.keys(allTools),
       stepLimit: MAX_AGENT_STEPS,
     }),
+    // Baza wiedzy: wyszukiwanie wektorowe w Supabase (lekcja 6).
+    ...(search && { searchKnowledge: createKnowledgeTool(search) }),
     // Pamięć o użytkowniku w Supabase (lekcja 5).
     ...(memory && { zapiszProfil: createProfileTool(memory.save) }),
     // Generowanie obrazu: Nano Banana 2 przez OpenRouter. Do modelu wraca tylko krótki tekst.

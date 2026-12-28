@@ -3,6 +3,7 @@
 
 export const TOOL_LABELS: Record<string, string> = {
   web_search: "🔎 wyszukiwanie",
+  searchKnowledge: "📚 baza wiedzy",
   pogoda: "🌤️ pogoda",
   waluty: "💱 waluty",
   swieta: "🎄 święta",

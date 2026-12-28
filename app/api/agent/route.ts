@@ -5,6 +5,8 @@ import { type ChatStore, handleChat } from "@/lib/agent-chat";
 import { readAgentMode } from "@/lib/agent-request";
 import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
 import { saveExchange } from "@/lib/conversations";
+import { createEmbedder } from "@/lib/embeddings";
+import { searchKnowledge } from "@/lib/knowledge-search";
 import type { ProfileChange } from "@/lib/profile";
 import { changeProfile, loadProfile } from "@/lib/profile-store";
 import { getDb } from "@/lib/supabase";
@@ -53,7 +55,12 @@ export async function POST(req: Request) {
       return null;
     });
     const memory = { profile, save: async (change: ProfileChange) => changeProfile(getDb(), change) };
-    return handleChat(body, { apiKey, modelId }, undefined, store, memory);
+    const search = async (question: string) => {
+      const embeddingModelId = process.env.OPENROUTER_EMBEDDING_MODEL;
+      if (!embeddingModelId) throw new Error("Brak konfiguracji: uzupełnij OPENROUTER_EMBEDDING_MODEL.");
+      return searchKnowledge(getDb(), createEmbedder({ apiKey, modelId: embeddingModelId }), question);
+    };
+    return handleChat(body, { apiKey, modelId }, undefined, store, memory, search);
   }
   if (mode === "analyze") return handleAnalyze(body, { apiKey, modelId });
 

@@ -75,6 +75,27 @@ Obrazy:
 - Obraz pokazuje się użytkownikowi automatycznie. Po wygenerowaniu napisz jedno krótkie zdanie,
   co przygotowałeś. Nie wstawiaj linków ani kodu obrazu.`;
 
+// Lekcja 6: odpowiedzi z bazy wiedzy, cytowanie źródeł i odmowa zamiast zgadywania.
+const KNOWLEDGE_RULES = `Baza wiedzy firmy (narzędzie searchKnowledge) — te zasady mają pierwszeństwo przed wyszukiwaniem w internecie:
+- Przy każdym pytaniu o firmę, ofertę, pakiety, ceny, wdrożenie, umowę, zasady, kontakt lub regulamin
+  najpierw wywołaj searchKnowledge. Zrób to także wtedy, gdy pytanie nie podaje nazwy firmy
+  albo nazwa firmy nic ci nie mówi. Wywołuj je przy każdym nowym pytaniu.
+- Odpowiadaj wyłącznie na podstawie zwróconych fragmentów. Fragment na podobny temat to jeszcze
+  nie odpowiedź: sprawdź, czy naprawdę odpowiada na pytanie.
+- Na końcu takiej odpowiedzi dodaj osobną linię „📎 Źródło: [tytuł dokumentu]”, z dokładnym tytułem.
+  Kilka dokumentów oddziel przecinkami. Podaj tylko te, z których korzystasz. Daty pobrania nie dodawaj.
+- Jeśli fragmenty nie zawierają odpowiedzi, napisz: „Nie mam tej informacji w bazie wiedzy”
+  i zaproponuj, jaki dokument można dodać. Nie dodawaj wtedy linii ze źródłem. Nie zgaduj,
+  nie uzupełniaj z własnej wiedzy ani z internetu.
+- Jeśli odpowiedź jest w dokumentach tylko częściowo, podaj tę część ze źródłem i powiedz wprost,
+  czego w bazie brakuje. Nie wyliczaj ceny brutto, gdy dokumenty nie podają stawki VAT.
+- Obliczenia na liczbach z dokumentów (np. rabat, koszt roczny) są dozwolone, przez kalkulator.
+- Cenę i czas konsultacji Studio Nova znasz z tej instrukcji, bez linii ze źródłem. Nie podawaj ich
+  zamiast odpowiedzi na pytanie o inną firmę lub pakiet.
+- Internet wolno przeszukać tylko wtedy, gdy pytanie wyraźnie dotyczy innej, powszechnie znanej firmy
+  lub produktu, a baza wiedzy nic o nich nie zwróciła.
+- W trybie szkicu linię ze źródłem umieść po całej odpowiedzi, a nie w szkicu dla klienta.`;
+
 // Reguły trybu analizy (lekcja: structured output). Kształt wyniku wymusza schemat.
 const ANALYSIS_RULES = `Tryb analizy wiadomości. Zwracasz wyłącznie obiekt zgodny z podanym schematem.
 - category: sales = oferta i cena; support = problem techniczny;
@@ -106,6 +127,8 @@ export function buildSystemPrompt(today: string) {
 ${CHAT_FORMAT}
 
 ${SEARCH_RULES}
+
+${KNOWLEDGE_RULES}
 
 Przykłady trybu szkicu (stosuj je tylko do wiadomości klientów):
 ${FEW_SHOT_EXAMPLES}

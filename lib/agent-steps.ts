@@ -74,6 +74,10 @@ function describeOutput(name: string, output: Data): string {
       const facts = list(saved?.fakty).map((fact) => `${text(fact.nazwa)}: ${text(fact.wartosc)}`);
       return `Zapamiętane: ${[saved?.imie ? `imię: ${text(saved.imie)}` : "", ...facts].filter(Boolean).join(", ")}`;
     }
+    case "searchKnowledge": {
+      const found = list(output.fragmenty).map((fragment) => `„${text(fragment.tresc)}” (${text(fragment.tytul)})`);
+      return `Baza wiedzy: ${found.join("; ") || "brak pasujących fragmentów"}`;
+    }
     case "sprawdzFirme":
       return output.wWykazie
         ? `Firma: ${text(output.nazwa)}, status VAT: ${text(output.statusVat)}`

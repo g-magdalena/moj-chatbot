@@ -1221,3 +1221,58 @@ ol.tool-labels li + li::before {
   color: var(--muted);
   font-size: 0.85rem;
 }
+
+/* Źródła z bazy wiedzy pod odpowiedzią: rozwijane fragmenty dokumentów. */
+.knowledge-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 0.85rem;
+  white-space: normal;
+}
+
+.knowledge-sources > strong {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.knowledge-sources details {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.knowledge-sources summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  cursor: pointer;
+}
+
+.knowledge-sources summary span {
+  color: var(--muted);
+}
+
+.knowledge-sources summary .toggle {
+  margin-left: auto;
+  color: var(--link);
+}
+
+.knowledge-sources .toggle::after {
+  content: "Pokaż fragment";
+}
+
+.knowledge-sources details[open] .toggle::after {
+  content: "Ukryj fragment";
+}
+
+.knowledge-sources details p {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+}
