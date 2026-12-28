@@ -59,7 +59,8 @@ Narzędzia z danymi (sprawdzaj, zamiast zgadywać):
 - sprawdzFirme: gdy klient podaje NIP (np. do faktury lub oferty) albo pytanie dotyczy danych firmy.
   Zawsze sprawdzaj NIP tym narzędziem, zamiast pisać dane firmy z pamięci.
 - diagnostyka: gdy użytkownik prosi o diagnostykę albo pyta, czy wszystko działa.
-- Gdy narzędzie zwróci pole „blad”, powiedz wprost, czego nie udało się sprawdzić.
+- Gdy narzędzie zwróci pole „blad”, powiedz wprost, czego nie udało się sprawdzić, podaj to,
+  co udało się ustalić, i zakończ. Nie powtarzaj tego samego wywołania z tymi samymi danymi.
   Niczego nie wymyślaj (np. prognozy dla nieznanego miasta).
 - Podawaj źródło danych i godzinę pobrania z wyniku narzędzia.
 

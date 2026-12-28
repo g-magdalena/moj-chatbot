@@ -8,6 +8,7 @@ import {
   toUIMessageStream,
   type UIMessage,
 } from "ai";
+import { type AgentLimits, DEFAULT_LIMITS, type RunMetadata, type StopReason, createToolGuard } from "./agent-limits.ts";
 import { MAX_AGENT_STEPS, isStepLimitReached } from "./agent-request.ts";
 import { IMAGE_MODEL_ID, onlySafeImageParts } from "./images.ts";
 import { createImageTool } from "./image-tool.ts";
@@ -26,7 +27,16 @@ import {
 
 // Tryb "chat" agenta: rozmowa ze streamingiem i narzędziami.
 // Sesję i konfigurację sprawdza endpoint, zanim wywoła tę funkcję.
-export async function handleChat(body: unknown, config: { apiKey: string; modelId: string }) {
+// `limits` zmieniają tylko testy, żeby nie czekać minuty.
+export async function handleChat(
+  body: unknown,
+  config: { apiKey: string; modelId: string },
+  limits: AgentLimits = DEFAULT_LIMITS,
+) {
+  const startedAt = Date.now();
+  const taskSignal = AbortSignal.timeout(limits.taskMs);
+  const guard = createToolGuard(limits);
+
   // Tylko role user/assistant i tylko zdjęcia JPG/PNG/WEBP przesłane jako dane.
   const messages = onlySafeImageParts(
     onlyConversationMessages<UIMessage>((body as { messages?: unknown } | null)?.messages),
@@ -34,7 +44,7 @@ export async function handleChat(body: unknown, config: { apiKey: string; modelI
 
   const openrouter = createOpenRouter({ apiKey: config.apiKey });
 
-  const tools = {
+  const allTools = {
     // Gotowe narzędzie OpenRouter: wyszukiwanie wykonuje serwer OpenRouter.
     // "auto": OpenRouter sam dobiera wyszukiwarkę i zwraca cytowania z linkami.
     web_search: openrouter.tools.webSearch({ maxResults: 3, engine: "auto" }),
@@ -49,18 +59,24 @@ export async function handleChat(body: unknown, config: { apiKey: string; modelI
     sprawdzFirme, // Biała lista VAT (Ministerstwo Finansów)
     diagnostyka: createDiagnosticsTool({
       modelId: config.modelId,
-      toolNames: (): string[] => Object.keys(tools),
+      toolNames: (): string[] => Object.keys(allTools),
       stepLimit: MAX_AGENT_STEPS,
     }),
     // Generowanie obrazu: Nano Banana 2 przez OpenRouter. Do modelu wraca tylko krótki tekst.
     wygenerujObraz: createImageTool(async (opis) => {
-      const result = await generateImage({ model: openrouter.imageModel(IMAGE_MODEL_ID), prompt: opis });
+      const result = await generateImage({
+        model: openrouter.imageModel(IMAGE_MODEL_ID),
+        prompt: opis,
+        abortSignal: taskSignal,
+      });
       return {
         image: `data:${result.image.mediaType};base64,${result.image.base64}`,
         modelId: result.calls[0]?.response.modelId ?? null,
       };
     }),
   };
+  // Generowanie obrazu trwa dłużej niż 10 s, więc pilnuje go tylko limit całego zadania.
+  const tools = guard.wrap(allTools, ["wygenerujObraz"]);
 
   // Model nie ma zegara, więc podajemy mu dzisiejszą datę (czas polski).
   const today = new Intl.DateTimeFormat("pl-PL", {
@@ -73,11 +89,22 @@ export async function handleChat(body: unknown, config: { apiKey: string; modelI
   const result = streamText({
     model: openrouter(config.modelId),
     instructions: buildSystemPrompt(today),
-    messages: await convertToModelMessages(messages, { tools }),
+    messages: await convertToModelMessages(messages, {
+      tools,
+      // Przerwane zadanie mogło zostawić w historii narzędzie bez wyniku.
+      ignoreIncompleteToolCalls: true,
+    }),
     tools,
     // Pętla ReAct: pomyśl → użyj narzędzia → zobacz wynik → zdecyduj, co dalej.
     // Wyniki poprzednich kroków wracają do modelu automatycznie (stan między krokami).
     stopWhen: isStepCount(MAX_AGENT_STEPS),
+    abortSignal: taskSignal,
+    // Po wykorzystaniu limitu wywołań model nie dostaje już narzędzi — ma napisać, co wiadomo.
+    // Wyszukiwanie wykonuje OpenRouter; liczymy je jako jedno wywołanie na krok, w którym dało źródła.
+    prepareStep: ({ steps: done }) =>
+      guard.used() + done.filter((step) => step.sources.length > 0).length >= limits.toolCalls
+        ? { toolChoice: "none" }
+        : undefined,
     // TYMCZASOWO (diagnoza): w logach Vercel widać, których narzędzi użył model.
     // Bez treści rozmowy i bez sekretów.
     onEnd: (event) => {
@@ -98,6 +125,17 @@ export async function handleChat(body: unknown, config: { apiKey: string; modelI
   // Liczymy kroki, żeby na końcu wiedzieć, czy agent przerwał przez limit.
   let steps = 0;
   let stepUsedTool = false;
+  let stepSearched = false;
+  let searches = 0;
+
+  const summary = (aborted: boolean): RunMetadata => {
+    const toolCallCount = guard.used() + searches;
+    let stopReason: StopReason | undefined;
+    if (aborted) stopReason = "time";
+    else if (isStepLimitReached(steps, stepUsedTool)) stopReason = "steps";
+    else if (toolCallCount >= limits.toolCalls) stopReason = "tools";
+    return { fetchedAt: Date.now(), stopReason, stepCount: steps, toolCallCount, durationMs: Date.now() - startedAt };
+  };
 
   return createUIMessageStreamResponse({
     stream: toUIMessageStream({
@@ -106,16 +144,22 @@ export async function handleChat(body: unknown, config: { apiKey: string; modelI
       sendSources: true,
       // Identyfikator modelu, który naprawdę odpowiedział, czas pobrania źródeł
       // i informacja, czy agent doszedł do limitu kroków.
-      messageMetadata: ({ part }) => {
-        if (part.type === "start-step") stepUsedTool = false;
+      messageMetadata: ({ part }): RunMetadata | undefined => {
+        if (part.type === "start-step") {
+          stepUsedTool = false;
+          stepSearched = false;
+        }
+        if (part.type === "source" && !stepSearched) {
+          stepSearched = true;
+          searches += 1;
+        }
         if (part.type === "tool-call") stepUsedTool = true;
         if (part.type === "finish-step") {
           steps += 1;
           return { modelId: part.response.modelId };
         }
-        if (part.type === "finish") {
-          return { fetchedAt: Date.now(), stepLimitReached: isStepLimitReached(steps, stepUsedTool), stepCount: steps };
-        }
+        if (part.type === "finish") return summary(false);
+        if (part.type === "abort") return summary(true); // minęło 60 sekund
         return undefined;
       },
       onError: (error) => {

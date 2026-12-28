@@ -7,6 +7,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { type PreparedImage, prepareImage } from "@/lib/image-client";
 import { type GeneratedImageOutput, withoutGeneratedImageData } from "@/lib/image-tool";
+import { MAX_TASK_MS, MAX_TOOL_CALLS, type RunMetadata } from "@/lib/agent-limits";
 import { MAX_AGENT_STEPS } from "@/lib/agent-request";
 import { agentSteps, partialFindings } from "@/lib/agent-steps";
 import {
@@ -35,8 +36,9 @@ type ImageToolPart = {
 };
 
 // Wynik narzędzia „wygenerujObraz” w rozmowie: obraz, przycisk „Pobierz” i model.
-function ToolImage({ part }: { part: ImageToolPart }) {
+function ToolImage({ part, stopped }: { part: ImageToolPart; stopped: boolean }) {
   if (part.state === "input-streaming" || part.state === "input-available") {
+    if (stopped) return <p className="status">Obraz nie zdążył się wygenerować.</p>;
     return <p className="status">Generuję obraz…</p>;
   }
   const output = part.output;
@@ -235,11 +237,9 @@ export default function Chat() {
         <section className="messages" aria-label="Rozmowa">
           {messages.map((message, index) => {
             const sources = message.parts.filter((part): part is SourcePart => part.type === "source-url");
-            const metadata = message.metadata as
-              | { fetchedAt?: number; modelId?: string; stepLimitReached?: boolean; stepCount?: number }
-              | undefined;
+            const metadata = message.metadata as RunMetadata | undefined;
             const steps = message.role === "assistant" ? agentSteps(message.parts) : [];
-            const findings = metadata?.stepLimitReached ? partialFindings(message.parts) : [];
+            const findings = metadata?.stopReason === "steps" || metadata?.stopReason === "time" ? partialFindings(message.parts) : [];
             // Pod odpowiedzią o zdjęciu pokazujemy model, który faktycznie odpowiedział.
             const previous = messages[index - 1];
             const answersPhoto =
@@ -268,7 +268,7 @@ export default function Chat() {
                       );
                     }
                     if (part.type === "tool-wygenerujObraz") {
-                      return <ToolImage key={`${message.id}-${i}`} part={part as unknown as ImageToolPart} />;
+                      return <ToolImage key={`${message.id}-${i}`} part={part as unknown as ImageToolPart} stopped={!!metadata?.stopReason} />;
                     }
                     if (part.type !== "text") return null;
                     // Odpowiedzi modelu w Markdown (pogrubienia, listy). Surowy HTML nie jest
@@ -281,10 +281,19 @@ export default function Chat() {
                       <p key={`${message.id}-${i}`}>{part.text}</p>
                     );
                   })}
-                  {metadata?.stepLimitReached && (
+                  {metadata?.stopReason === "tools" && (
+                    <p className="step-limit" role="status">
+                      Wykorzystałem limit {MAX_TOOL_CALLS} wywołań narzędzi. Odpowiedź może być niepełna.
+                    </p>
+                  )}
+                  {(metadata?.stopReason === "steps" || metadata?.stopReason === "time") && (
                     <div className="step-limit" role="status">
                       <p>
-                        <b>Zatrzymałem się po {metadata.stepCount ?? MAX_AGENT_STEPS} krokach.</b>{" "}
+                        <b>
+                          {metadata.stopReason === "time"
+                            ? `Zatrzymałem się po ${MAX_TASK_MS / 1000} sekundach.`
+                            : `Zatrzymałem się po ${metadata.stepCount ?? MAX_AGENT_STEPS} krokach.`}
+                        </b>{" "}
                         {findings.length > 0
                           ? "Oto, co udało się ustalić:"
                           : "Nie udało się nic ustalić. Spróbuj podzielić zadanie na mniejsze części."}
@@ -300,6 +309,12 @@ export default function Chat() {
                   )}
                   {sources.length > 0 && <Sources sources={sources} fetchedAt={metadata?.fetchedAt} />}
                   {answersPhoto && metadata?.modelId && <p className="model-id">model: {metadata.modelId}</p>}
+                  {metadata?.durationMs !== undefined && (
+                    <p className="model-id">
+                      kroki: {metadata.stepCount} · wywołania narzędzi: {metadata.toolCallCount} · czas:{" "}
+                      {(metadata.durationMs / 1000).toLocaleString("pl-PL", { maximumFractionDigits: 1 })} s
+                    </p>
+                  )}
                 </div>
               </Fragment>
             );

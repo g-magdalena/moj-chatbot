@@ -3,7 +3,7 @@
 
 export type FetchLike = (url: string, init?: { signal?: AbortSignal; headers?: Record<string, string> }) => Promise<Response>;
 
-export const TOOL_TIMEOUT_MS = 8000;
+export const TOOL_TIMEOUT_MS = 10_000;
 export const TIME_ZONE_PL = "Europe/Warsaw";
 
 // Wikipedia i inne publiczne API proszą o rozpoznawalny User-Agent (bez danych osobowych).

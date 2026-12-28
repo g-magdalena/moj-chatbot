@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { handleChat } from "./agent-chat.ts";
+import { type AgentLimits, DEFAULT_LIMITS } from "./agent-limits.ts";
 import { agentSteps, partialFindings } from "./agent-steps.ts";
 import { buildSystemPrompt } from "./studio-nova.ts";
 
@@ -59,63 +60,122 @@ test("instrukcja: praca krok po kroku i bez zgadywania", () => {
   assert.match(prompt, /Nie zgaduj danych, które możesz sprawdzić/);
 });
 
-// Udawany OpenRouter: przez `toolSteps` kroków prosi o kalkulator, potem odpowiada tekstem.
-async function runAgent(toolSteps: number) {
-  const requests: { messages: { role: string; content: unknown }[] }[] = [];
+type Call = { name: string; input: unknown };
+const add = (n: number): Call => ({ name: "kalkulator", input: { operacja: "dodaj", liczby: [n, 1] } });
+
+// Udawany OpenRouter: `plan(n)` mówi, o jakie narzędzia prosi model w n-tym kroku.
+// Pusta lista to odpowiedź tekstem, "hang" to model, który nie odpowiada.
+// `toolApi` udaje zewnętrzne API narzędzi.
+async function runAgent(
+  plan: (n: number) => Call[] | "hang",
+  limits?: AgentLimits,
+  toolApi: () => Promise<Response> = async () => new Response("{}", { status: 500 }),
+) {
+  const requests: { messages: { role: string; content: unknown }[]; tool_choice?: unknown }[] = [];
+  let toolApiCalls = 0;
   const realFetch = globalThis.fetch;
-  globalThis.fetch = (async (_url: unknown, init?: { body?: unknown }) => {
-    requests.push(JSON.parse(String(init?.body)));
+  globalThis.fetch = (async (url: unknown, init?: { body?: unknown; signal?: AbortSignal }) => {
+    if (!String(url).includes("openrouter.ai")) {
+      toolApiCalls += 1;
+      return toolApi();
+    }
+    const request = JSON.parse(String(init?.body));
+    requests.push(request);
     const n = requests.length;
-    const useTool = n <= toolSteps;
-    const delta = useTool
-      ? {
-          role: "assistant",
-          tool_calls: [
-            {
-              index: 0,
-              id: `call-${n}`,
+    const step = request.tool_choice === "none" ? [] : plan(n);
+    if (step === "hang") {
+      return new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal?.reason)));
+    }
+    const delta =
+      step.length > 0
+        ? {
+            role: "assistant",
+            tool_calls: step.map((call, index) => ({
+              index,
+              id: `call-${n}-${index}`,
               type: "function",
-              function: { name: "kalkulator", arguments: JSON.stringify({ operacja: "dodaj", liczby: [n, 1] }) },
-            },
-          ],
-        }
-      : { role: "assistant", content: "Gotowe." };
+              function: { name: call.name, arguments: JSON.stringify(call.input) },
+            })),
+          }
+        : { role: "assistant", content: "Gotowe." };
     const base = { id: `gen-${n}`, model: "test/model", object: "chat.completion.chunk", created: 1 };
     const chunks = [
       { ...base, choices: [{ index: 0, delta, finish_reason: null }] },
-      { ...base, choices: [{ index: 0, delta: {}, finish_reason: useTool ? "tool_calls" : "stop" }] },
+      { ...base, choices: [{ index: 0, delta: {}, finish_reason: step.length > 0 ? "tool_calls" : "stop" }] },
     ];
     const sse = `${chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join("")}data: [DONE]\n\n`;
     return new Response(sse, { headers: { "Content-Type": "text/event-stream" } });
   }) as typeof fetch;
   try {
     const messages = [{ id: "1", role: "user", parts: [{ type: "text", text: "Policz" }] }];
-    const response = await handleChat({ messages }, { apiKey: "test", modelId: "test/model" });
-    return { stream: await response.text(), requests };
+    const response = await handleChat({ messages }, { apiKey: "test", modelId: "test/model" }, limits);
+    return { stream: await response.text(), requests, toolApiCalls };
   } finally {
     globalThis.fetch = realFetch;
   }
 }
 
 test("pętla: agent zatrzymuje się po 6 krokach i zgłasza limit", async () => {
-  const { stream, requests } = await runAgent(100);
+  const { stream, requests } = await runAgent((n) => [add(n)]);
 
   assert.equal(requests.length, 6, "model wywołany najwyżej 6 razy");
-  assert.match(stream, /"stepLimitReached":true/);
-  assert.match(stream, /"stepCount":6/, "liczba kroków w komunikacie pochodzi z serwera");
+  assert.match(stream, /"stopReason":"steps","stepCount":6,"toolCallCount":6/);
 });
 
 test("pętla: odpowiedź w 6. kroku to normalne zakończenie, bez komunikatu o limicie", async () => {
-  const { stream, requests } = await runAgent(5);
+  const { stream, requests } = await runAgent((n) => (n <= 5 ? [add(n)] : []));
 
   assert.equal(requests.length, 6);
-  assert.match(stream, /"stepLimitReached":false/);
+  assert.ok(!stream.includes("stopReason"));
+  assert.match(stream, /"stepCount":6,"toolCallCount":5,"durationMs":\d+/);
   assert.match(stream, /Gotowe\./);
 });
 
 test("pętla: wynik poprzedniego kroku wraca do modelu", async () => {
-  const { requests } = await runAgent(1);
+  const { requests } = await runAgent((n) => (n === 1 ? [add(1)] : []));
 
   const toolMessage = requests[1].messages.find((message) => message.role === "tool");
   assert.ok(JSON.stringify(toolMessage).includes("1 + 1 = 2"));
+});
+
+test("limit narzędzi: najwyżej 16 wywołań, potem odpowiedź z tego, co wiadomo", async () => {
+  const twenty = Array.from({ length: 20 }, (_, i) => add(i));
+
+  const { stream, requests } = await runAgent(() => twenty);
+
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].tool_choice, "none", "po limicie model nie może wołać narzędzi");
+  assert.equal(stream.match(/"dzialanie":/g)?.length, 16);
+  assert.equal(stream.match(/Osiągnięto limit 16 wywołań/g)?.length, 4);
+  assert.match(stream, /"stopReason":"tools","stepCount":2,"toolCallCount":16/);
+});
+
+test("limit czasu: zadanie jest przerywane, a wcześniejszy wynik zostaje", async () => {
+  const { stream } = await runAgent((n) => (n === 1 ? [add(1)] : "hang"), { ...DEFAULT_LIMITS, taskMs: 300 });
+
+  assert.match(stream, /1 \+ 1 = 2/);
+  assert.match(stream, /"stopReason":"time"/);
+});
+
+test("narzędzie: gdy API milczy, wraca komunikat, a agent działa dalej", async () => {
+  const silent = () => new Promise<Response>(() => {});
+  const plan = (n: number): Call[] => (n === 1 ? [{ name: "waluty", input: { waluta: "EUR" } }] : []);
+
+  const { stream } = await runAgent(plan, { ...DEFAULT_LIMITS, toolMs: 50 }, silent);
+
+  assert.match(stream, /Źródło nie odpowiada/);
+  assert.match(stream, /Gotowe\./);
+});
+
+test("narzędzie: nieudane wywołanie nie jest powtarzane do API", async () => {
+  const same: Call = { name: "waluty", input: { waluta: "EUR" } };
+
+  const { stream, toolApiCalls } = await runAgent((n) => (n <= 3 ? [same] : []));
+
+  assert.equal(toolApiCalls, 1, "API pytane tylko raz");
+  assert.match(stream, /nie powtarzam go/);
+});
+
+test("limity mają wartości z lekcji", () => {
+  assert.deepEqual(DEFAULT_LIMITS, { toolCalls: 16, taskMs: 60_000, toolMs: 10_000 });
 });
