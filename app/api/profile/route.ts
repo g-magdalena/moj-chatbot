@@ -1,5 +1,4 @@
-import { cookies } from "next/headers";
-import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { EMPTY_PROFILE, readProfileChange } from "@/lib/profile";
 import { changeProfile, clearProfile, loadProfile } from "@/lib/profile-store";
 import { getDb } from "@/lib/supabase";
@@ -7,9 +6,8 @@ import { getDb } from "@/lib/supabase";
 // Profil użytkownika: GET odczyt, POST jedna zmiana, DELETE wyczyszczenie całości.
 // Każda metoda najpierw sprawdza sesję i dopiero potem dotyka bazy.
 async function withSession(work: () => Promise<Response>): Promise<Response> {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!isValidSession(token)) {
-    return Response.json({ message: "Sesja wygasła. Odśwież stronę i wpisz hasło." }, { status: 401 });
+  if (!(await getCurrentUser())) {
+    return Response.json({ message: "Sesja wygasła. Odśwież stronę i zaloguj się." }, { status: 401 });
   }
   try {
     return await work();

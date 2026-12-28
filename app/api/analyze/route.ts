@@ -1,14 +1,12 @@
-import { cookies } from "next/headers";
 import { handleAnalyze } from "@/lib/agent-analyze";
-import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 
 // STARY endpoint analizy — do usunięcia, gdy /api/agent działa na Vercel.
 // Korzysta z tej samej logiki co /api/agent (mode "analyze").
 export async function POST(req: Request) {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!isValidSession(token)) {
+  if (!(await getCurrentUser())) {
     return Response.json(
-      { ok: false, code: "session", message: "Sesja wygasła lub nie jesteś zalogowany. Odśwież stronę i wpisz hasło." },
+      { ok: false, code: "session", message: "Sesja wygasła albo nie ma zalogowanej osoby. Odśwież stronę i zaloguj się." },
       { status: 401 },
     );
   }

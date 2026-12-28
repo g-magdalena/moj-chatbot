@@ -1,0 +1,52 @@
+import { createServerClient } from "@supabase/ssr";
+import { type NextRequest, NextResponse } from "next/server";
+import { loginPath } from "@/lib/login";
+import { publicSupabaseConfig } from "@/lib/supabase-config";
+
+// Odświeża sesję Supabase i przenosi niezalogowanych na /login.
+// To pierwsza linia: każda strona i każdy endpoint i tak sprawdzają użytkownika same.
+export async function proxy(request: NextRequest) {
+  let response = NextResponse.next({ request });
+  let isLoggedIn = false;
+
+  const config = publicSupabaseConfig();
+  if (config) {
+    const supabase = createServerClient(config.url, config.key, {
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll: (cookiesToSet, headers) => {
+          for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
+          const previous = response.headers;
+          response = NextResponse.next({ request });
+          // Biblioteka podaje te nagłówki tylko raz, więc przenosimy je z poprzedniej odpowiedzi.
+          for (const name of ["cache-control", "expires", "pragma"]) {
+            const value = previous.get(name);
+            if (value) response.headers.set(name, value);
+          }
+          for (const { name, value, options } of cookiesToSet) response.cookies.set(name, value, options);
+          for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
+        },
+      },
+    });
+    // Nic nie wstawiaj między utworzeniem klienta a getClaims (zalecenie Supabase).
+    const { data } = await supabase.auth.getClaims().catch(() => ({ data: null }));
+    isLoggedIn = Boolean(data?.claims.sub);
+  }
+
+  const { pathname, searchParams } = request.nextUrl;
+  // Endpointy same odpowiadają 401. Przekierowanie zepsułoby odpowiedź w JSON.
+  if (isLoggedIn || pathname === "/login" || pathname.startsWith("/api/")) return response;
+
+  const params = new URLSearchParams(searchParams);
+  params.delete("_rsc");
+  const query = params.toString();
+  const redirect = NextResponse.redirect(new URL(loginPath(query ? `${pathname}?${query}` : pathname), request.url));
+  // Usunięte ciasteczka wygasłej sesji muszą dotrzeć do przeglądarki także przy przekierowaniu.
+  for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
+  redirect.headers.set("Cache-Control", "no-store");
+  return redirect;
+}
+
+export const config = {
+  matcher: ["/((?!_next/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+};

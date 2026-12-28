@@ -138,7 +138,12 @@ export const sprawdzFirme = tool({
 });
 
 // Zmienne wymagane do działania aplikacji. Diagnostyka zwraca tylko tak/nie — nigdy wartości.
-export const REQUIRED_ENV = ["OPENROUTER_API_KEY", "OPENROUTER_MODEL", "CHAT_PASSWORD", "SESSION_SECRET"] as const;
+export const REQUIRED_ENV = [
+  "OPENROUTER_API_KEY",
+  "OPENROUTER_MODEL",
+  "NEXT_PUBLIC_SUPABASE_URL",
+  "SUPABASE_SECRET_KEY",
+] as const;
 
 export function diagnose(
   { modelId, toolNames, stepLimit }: { modelId: string; toolNames: string[]; stepLimit: number },

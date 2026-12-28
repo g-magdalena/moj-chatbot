@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import Link from "next/link";
-import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { type ConversationSummary, listConversations } from "@/lib/conversations";
 import { getDb } from "@/lib/supabase";
-import LoginForm from "../LoginForm";
 import ThemeToggle from "../ThemeToggle";
+import UserMenu from "../UserMenu";
 
 export const metadata: Metadata = { title: "Historia rozmów" };
 
@@ -21,8 +20,7 @@ function messagesLabel(count: number): string {
 
 export default async function HistoryPage() {
   // Najpierw sesja. Bez niej nie dotykamy bazy.
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!isValidSession(token)) return <LoginForm />;
+  const user = await requireUser("/history");
 
   let conversations: ConversationSummary[] | null = null;
   try {
@@ -51,6 +49,7 @@ export default async function HistoryPage() {
           <Link className="secondary" href="/?rozmowa=nowa">
             Nowa rozmowa
           </Link>
+          <UserMenu user={user} />
         </div>
       </header>
 

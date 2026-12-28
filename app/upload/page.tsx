@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import Link from "next/link";
-import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { type DocumentSummary, listDocuments } from "@/lib/knowledge";
 import { getDb } from "@/lib/supabase";
-import LoginForm from "../LoginForm";
 import ThemeToggle from "../ThemeToggle";
+import UserMenu from "../UserMenu";
 import DocumentList from "./DocumentList";
 import UploadForm from "./UploadForm";
 
@@ -13,8 +12,7 @@ export const metadata: Metadata = { title: "Baza wiedzy" };
 
 export default async function UploadPage() {
   // Najpierw sesja. Bez niej nie dotykamy bazy.
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!isValidSession(token)) return <LoginForm />;
+  const user = await requireUser("/upload");
 
   let documents: DocumentSummary[] | null = null;
   try {
@@ -40,6 +38,7 @@ export default async function UploadPage() {
           <Link className="secondary" href="/">
             Czat
           </Link>
+          <UserMenu user={user} />
         </div>
       </header>
 

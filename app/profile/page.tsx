@@ -1,20 +1,18 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import Link from "next/link";
-import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import type { Profile } from "@/lib/profile";
 import { loadProfile } from "@/lib/profile-store";
 import { getDb } from "@/lib/supabase";
-import LoginForm from "../LoginForm";
 import ThemeToggle from "../ThemeToggle";
+import UserMenu from "../UserMenu";
 import ProfileEditor from "./ProfileEditor";
 
 export const metadata: Metadata = { title: "Profil" };
 
 export default async function ProfilePage() {
   // Najpierw sesja. Bez niej nie dotykamy bazy.
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!isValidSession(token)) return <LoginForm />;
+  const user = await requireUser("/profile");
 
   let profile: Profile | null = null;
   try {
@@ -43,6 +41,7 @@ export default async function ProfilePage() {
           <Link className="secondary" href="/history">
             Historia
           </Link>
+          <UserMenu user={user} />
         </div>
       </header>
       {profile ? (

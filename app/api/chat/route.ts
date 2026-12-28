@@ -1,13 +1,11 @@
-import { cookies } from "next/headers";
 import { handleChat } from "@/lib/agent-chat";
-import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 
 // STARY endpoint czatu — do usunięcia, gdy /api/agent działa na Vercel.
 // Korzysta z tej samej logiki co /api/agent (mode "chat").
 export async function POST(req: Request) {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!isValidSession(token)) {
-    return new Response("Sesja wygasła lub nie jesteś zalogowany. Odśwież stronę i wpisz hasło.", {
+  if (!(await getCurrentUser())) {
+    return new Response("Sesja wygasła albo nie ma zalogowanej osoby. Odśwież stronę i zaloguj się.", {
       status: 401,
     });
   }

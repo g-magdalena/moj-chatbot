@@ -3,7 +3,6 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { type PreparedImage, prepareImage } from "@/lib/image-client";
@@ -18,9 +17,11 @@ import {
   validateImageFile,
 } from "@/lib/images";
 import { type Fragment as KnowledgeFragment, citedFragments } from "@/lib/knowledge-sources";
+import type { CurrentUser } from "@/lib/auth";
 import type { Profile } from "@/lib/profile";
 import Analysis from "./Analysis";
 import ThemeToggle from "./ThemeToggle";
+import UserMenu from "./UserMenu";
 import { TOOL_LABELS } from "@/lib/tool-labels";
 
 type SourcePart = { type: "source-url"; sourceId: string; url: string; title?: string };
@@ -128,9 +129,20 @@ function setUrl(conversation: number | "nowa") {
   window.history.replaceState(null, "", `/?rozmowa=${conversation}`);
 }
 
+// Endpoint odpowiada błędem w JSON, np. gdy sesja wygasła. Pokazujemy samo zdanie.
+function errorText(error: Error): string {
+  try {
+    const { message } = JSON.parse(error.message) as { message?: unknown };
+    if (typeof message === "string" && message) return message;
+  } catch {
+    // Zwykły tekst, nie JSON.
+  }
+  return error.message || "Coś poszło nie tak. Spróbuj ponownie.";
+}
+
 type LoadedConversation = { id: number; messages: { id: number; role: "user" | "assistant"; content: string }[] };
 
-export default function Chat() {
+export default function Chat({ user }: { user: CurrentUser }) {
   // Numer rozmowy w bazie. null = nowa rozmowa, powstanie po pierwszej odpowiedzi.
   const conversationId = useRef<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -221,7 +233,6 @@ export default function Chat() {
 
   const [input, setInput] = useState("");
   const [mode, setMode] = useState<"chat" | "analysis">("chat");
-  const router = useRouter();
 
   const [photo, setPhoto] = useState<PreparedImage | null>(null);
   const [photoError, setPhotoError] = useState("");
@@ -301,11 +312,6 @@ export default function Chat() {
     setPhotoError("");
   }
 
-  async function handleLogout() {
-    await fetch("/api/logout", { method: "POST" });
-    router.refresh();
-  }
-
   return (
     <main className="chat">
       <header className="top">
@@ -335,9 +341,7 @@ export default function Chat() {
           <Link className="secondary" href="/dashboard">
             Podróże
           </Link>
-          <button type="button" className="secondary" onClick={handleLogout}>
-            Wyjdź
-          </button>
+          <UserMenu user={user} />
         </div>
       </header>
 
@@ -480,7 +484,7 @@ export default function Chat() {
 
           {error && (
             <p className="error" role="alert">
-              {error.message || "Coś poszło nie tak. Spróbuj ponownie."}
+              {errorText(error)}
             </p>
           )}
 

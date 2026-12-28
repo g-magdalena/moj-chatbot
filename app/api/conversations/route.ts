@@ -1,5 +1,4 @@
-import { cookies } from "next/headers";
-import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { readConversationId } from "@/lib/conversation-text";
 import { latestConversationId, loadConversation } from "@/lib/conversations";
 import { getDb } from "@/lib/supabase";
@@ -7,9 +6,8 @@ import { getDb } from "@/lib/supabase";
 // GET /api/conversations?id=5 — wybrana rozmowa; bez `id` — ostatnia (null, gdy nie ma żadnej).
 export async function GET(req: Request) {
   // Najpierw sesja. Bez niej nie dotykamy bazy.
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!isValidSession(token)) {
-    return Response.json({ message: "Sesja wygasła. Odśwież stronę i wpisz hasło." }, { status: 401 });
+  if (!(await getCurrentUser())) {
+    return Response.json({ message: "Sesja wygasła. Odśwież stronę i zaloguj się." }, { status: 401 });
   }
 
   const raw = new URL(req.url).searchParams.get("id");

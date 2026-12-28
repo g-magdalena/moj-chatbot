@@ -1,16 +1,14 @@
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { generateImage } from "ai";
-import { cookies } from "next/headers";
-import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { IMAGE_MODEL_ID, describeImageError, readImagePrompt } from "@/lib/images";
 
 // Generowanie obrazu (lekcja 3, warsztat 2): Nano Banana 2 przez OpenRouter.
 export async function POST(req: Request) {
   // Najpierw sesja. Bez niej kończymy tutaj i model nie jest wywoływany.
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!isValidSession(token)) {
+  if (!(await getCurrentUser())) {
     return Response.json(
-      { error: "Sesja wygasła lub nie jesteś zalogowany. Odśwież stronę i wpisz hasło." },
+      { error: "Sesja wygasła albo nie ma zalogowanej osoby. Odśwież stronę i zaloguj się." },
       { status: 401 },
     );
   }

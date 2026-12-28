@@ -1,7 +1,6 @@
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { generateText } from "ai";
-import { cookies } from "next/headers";
-import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { SUMMARY_INSTRUCTIONS, loadCard, missingSentence, readCardRequest, readSummaryRequest } from "@/lib/travel";
 
 // Dashboard podróży (lekcja 4, warsztat 3):
@@ -9,9 +8,8 @@ import { SUMMARY_INSTRUCTIONS, loadCard, missingSentence, readCardRequest, readS
 // - akcja "podsumowanie": 2–3 zdania od agenta na podstawie pobranych kart.
 export async function POST(req: Request) {
   // Najpierw sesja. Bez niej nie pytamy ani źródeł, ani modelu.
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!isValidSession(token)) {
-    return Response.json({ blad: "Sesja wygasła. Odśwież stronę i wpisz hasło." }, { status: 401 });
+  if (!(await getCurrentUser())) {
+    return Response.json({ blad: "Sesja wygasła. Odśwież stronę i zaloguj się." }, { status: 401 });
   }
 
   const body = (await req.json().catch(() => null)) as { akcja?: unknown } | null;

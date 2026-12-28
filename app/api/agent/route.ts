@@ -1,9 +1,8 @@
-import { cookies } from "next/headers";
 import { after } from "next/server";
 import { handleAnalyze } from "@/lib/agent-analyze";
 import { type ChatStore, handleChat } from "@/lib/agent-chat";
 import { readAgentMode } from "@/lib/agent-request";
-import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { saveExchange } from "@/lib/conversations";
 import { createEmbedder } from "@/lib/embeddings";
 import { searchKnowledge } from "@/lib/knowledge-search";
@@ -22,10 +21,9 @@ const store: ChatStore = {
 // - mode "analyze": analiza wiadomości klienta w JSON ze sprawdzeniem schematu.
 export async function POST(req: Request) {
   // Najpierw sesja. Bez niej kończymy tutaj i model nie jest wywoływany.
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!isValidSession(token)) {
+  if (!(await getCurrentUser())) {
     return Response.json(
-      { ok: false, code: "session", message: "Sesja wygasła lub nie jesteś zalogowany. Odśwież stronę i wpisz hasło." },
+      { ok: false, code: "session", message: "Sesja wygasła albo nie ma zalogowanej osoby. Odśwież stronę i zaloguj się." },
       { status: 401 },
     );
   }

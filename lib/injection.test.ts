@@ -75,12 +75,11 @@ test("wiadomość klienta nie trafia do instrukcji systemowej", () => {
 
 test("instrukcja systemowa nie zawiera sekretów z serwera", () => {
   process.env.OPENROUTER_API_KEY = "TEST-SEKRET-KLUCZA";
-  process.env.SESSION_SECRET = "TEST-SEKRET-SESJI";
-  process.env.CHAT_PASSWORD = "TEST-HASLO";
+  process.env.SUPABASE_SECRET_KEY = "TEST-SEKRET-BAZY";
 
   const system = buildAnalysisPrompt("teraz");
 
-  for (const secret of ["TEST-SEKRET-KLUCZA", "TEST-SEKRET-SESJI", "TEST-HASLO"]) {
+  for (const secret of ["TEST-SEKRET-KLUCZA", "TEST-SEKRET-BAZY"]) {
     assert.ok(!system.includes(secret));
   }
 });

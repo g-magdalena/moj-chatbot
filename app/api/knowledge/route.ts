@@ -1,5 +1,4 @@
-import { cookies } from "next/headers";
-import { SESSION_COOKIE, isValidSession } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { checkDocument } from "@/lib/chunks";
 import { createEmbedder } from "@/lib/embeddings";
 import { deleteDocuments, importDocument } from "@/lib/knowledge";
@@ -9,9 +8,8 @@ import { getDb } from "@/lib/supabase";
 // Baza wiedzy: POST importuje dokument i na bieżąco zgłasza etapy, DELETE ?id=N usuwa dokument.
 // Każda metoda najpierw sprawdza sesję, zanim dotknie bazy albo modelu.
 async function sessionError(): Promise<Response | null> {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (isValidSession(token)) return null;
-  return Response.json({ message: "Sesja wygasła. Odśwież stronę i wpisz hasło." }, { status: 401 });
+  if (await getCurrentUser()) return null;
+  return Response.json({ message: "Sesja wygasła. Odśwież stronę i zaloguj się." }, { status: 401 });
 }
 
 export async function POST(req: Request) {

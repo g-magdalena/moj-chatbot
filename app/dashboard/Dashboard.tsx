@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { SOURCES, type SourceId, type TravelCard } from "@/lib/travel-types";
+import type { CurrentUser } from "@/lib/auth";
 import ThemeToggle from "../ThemeToggle";
+import UserMenu from "../UserMenu";
 
 type Trip = { miasto: string; data: string };
 type Cards = Partial<Record<SourceId, TravelCard>>; // brak wpisu = „Ładuję…”
@@ -30,7 +32,9 @@ async function fetchCard(id: SourceId, trip: Trip, awaria: SourceId | null): Pro
   }
 }
 
-export default function Dashboard({ defaultDate, awaria }: { defaultDate: string; awaria: SourceId | null }) {
+type Props = { user: CurrentUser; defaultDate: string; awaria: SourceId | null };
+
+export default function Dashboard({ user, defaultDate, awaria }: Props) {
   const [miasto, setMiasto] = useState("");
   const [data, setData] = useState(defaultDate);
   const [trip, setTrip] = useState<Trip | null>(null);
@@ -97,6 +101,7 @@ export default function Dashboard({ defaultDate, awaria }: { defaultDate: string
           <Link className="secondary" href="/">
             Czat
           </Link>
+          <UserMenu user={user} />
         </div>
       </header>
 

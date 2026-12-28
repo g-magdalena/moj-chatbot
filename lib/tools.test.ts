@@ -54,22 +54,22 @@ test("czas: nieznana strefa daje czytelny komunikat", () => {
 });
 
 test("diagnostyka: pokazuje tylko tak/nie dla zmiennych, nigdy ich wartości", () => {
-  const env = { OPENROUTER_API_KEY: "sk-or-TAJNE", OPENROUTER_MODEL: "google/gemini-3.8-flash", CHAT_PASSWORD: "haslo123" };
+  const env = { OPENROUTER_API_KEY: "sk-or-TAJNE", OPENROUTER_MODEL: "google/gemini-3.8-flash", NEXT_PUBLIC_SUPABASE_URL: "https://tajny-adres.test" };
 
   const result = diagnose({ modelId: "google/gemini-3.8-flash", toolNames: ["pogoda", "waluty"], stepLimit: 5 }, env, WINTER);
 
   assert.deepEqual(result.zmienneUstawione, {
     OPENROUTER_API_KEY: "tak",
     OPENROUTER_MODEL: "tak",
-    CHAT_PASSWORD: "tak",
-    SESSION_SECRET: "nie",
+    NEXT_PUBLIC_SUPABASE_URL: "tak",
+    SUPABASE_SECRET_KEY: "nie",
   });
   assert.equal(result.gotowe, false);
-  assert.equal(result.podsumowanie, "Brakuje ustawień: SESSION_SECRET.");
+  assert.equal(result.podsumowanie, "Brakuje ustawień: SUPABASE_SECRET_KEY.");
   assert.equal(result.limitKrokow, 5);
   assert.equal(result.liczbaNarzedzi, 2);
   const text = JSON.stringify(result);
-  assert.ok(!text.includes("sk-or-TAJNE") && !text.includes("haslo123"), "wartości sekretów nie trafiają do wyniku");
+  assert.ok(!text.includes("sk-or-TAJNE") && !text.includes("https://tajny-adres.test"), "wartości sekretów nie trafiają do wyniku");
 });
 
 test("etykiety: kolejność użycia, bez powtórzeń, wyszukiwanie rozpoznane po źródłach", () => {
