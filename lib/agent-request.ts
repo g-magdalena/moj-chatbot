@@ -3,7 +3,7 @@
 export type AgentMode = "chat" | "analyze";
 
 // Limit pętli ReAct: najwyżej tyle kroków modelu na jedno zadanie (razem z odpowiedzią).
-export const MAX_AGENT_STEPS = 6;
+export const MAX_AGENT_STEPS = 2;
 
 // Agent zatrzymał się na limicie, gdy wykonał wszystkie kroki, a w ostatnim nadal używał
 // narzędzia (chciał działać dalej, ale nie zdążył napisać odpowiedzi).
