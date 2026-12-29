@@ -16,7 +16,7 @@ export const BRIEFING = {
 
 export type Trigger = "ręcznie" | "cron" | "webhook";
 export type BriefingStatus = "ok" | "częściowy" | "błąd";
-export type BriefingRow = { content: string; status: BriefingStatus; trigger_type: Trigger; sources: unknown };
+export type BriefingRow = { content: string; status: BriefingStatus; trigger_type: Trigger; sources: unknown; event_id?: string };
 
 type Ok<T> = Exclude<T, { blad: string }>;
 export type BriefingData = {
@@ -28,12 +28,14 @@ export type BriefingData = {
 
 export type BriefingTools = {
   write: (prompt: { instructions: string; prompt: string }) => Promise<string>;
-  save: (row: BriefingRow) => Promise<{ id: number }>;
+  save: (row: BriefingRow) => Promise<{ id: number } | null>; // null = taki event_id już jest w bazie
   fetchImpl?: FetchLike;
   now?: () => Date;
 };
 
 const isoDay = (date: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: TIME_ZONE_PL }).format(date);
+// Numer briefingu z harmonogramu: jeden na każdy polski dzień.
+export const cronEventId = (date: Date) => `cron-${isoDay(date)}`;
 const longDay = (iso: string) => new Intl.DateTimeFormat("pl-PL", { dateStyle: "long", timeZone: TIME_ZONE_PL }).format(new Date(iso));
 const number = (value: number) => String(value).replace(".", ",");
 
@@ -94,7 +96,12 @@ function describeData({ pogoda, waluty, prasowka }: BriefingData): string[] {
   return parts;
 }
 
-export async function createBriefing(trigger: Trigger, tools: BriefingTools): Promise<BriefingRow & { id: number }> {
+// `eventId` chroni przed dublem. Wynik null oznacza, że wpis o tym numerze powstał w międzyczasie.
+export async function createBriefing(
+  trigger: Trigger,
+  tools: BriefingTools,
+  eventId?: string,
+): Promise<(BriefingRow & { id: number }) | null> {
   const now = tools.now ?? (() => new Date());
   const data = await collectBriefingData(tools.fetchImpl, now);
   const title = `Briefing z ${fetchedAtLabel(now())} (czas polski)`;
@@ -127,5 +134,8 @@ export async function createBriefing(trigger: Trigger, tools: BriefingTools): Pr
     trigger_type: trigger,
     sources: { podsumowanie, pogoda: data.pogoda, waluty: data.waluty, prasowka: data.prasowka, braki },
   };
-  return { ...row, ...(await tools.save(row)) };
+  // Nieudany briefing nie zajmuje numeru, więc tego samego dnia można spróbować jeszcze raz.
+  if (eventId && row.status !== "błąd") row.event_id = eventId;
+  const saved = await tools.save(row);
+  return saved && { ...row, ...saved };
 }

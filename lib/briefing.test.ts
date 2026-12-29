@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { hasAutomationSecret, missingEnv } from "./automation-auth.ts";
-import { type BriefingRow, createBriefing } from "./briefing.ts";
+import { type BriefingRow, createBriefing, cronEventId } from "./briefing.ts";
 import type { FetchLike } from "./http.ts";
 import { getNews, parseNews } from "./news.ts";
 
@@ -42,6 +42,7 @@ async function run(fetchImpl: FetchLike, write: () => Promise<string> = async ()
     now,
   });
   assert.equal(saved.length, 1);
+  assert.ok(result);
   return { row: saved[0], calls, result };
 }
 
@@ -83,6 +84,23 @@ test("briefing: awaria modelu nie kasuje danych", async () => {
     assert.equal(row.status, "częściowy");
     assert.ok(row.content.includes("model nie odpowiedział") && row.content.includes("4,25"));
   }
+});
+
+test("harmonogram: jeden numer na polski dzień, błąd go nie zajmuje", async () => {
+  // 23:30 UTC to w Polsce już następny dzień.
+  assert.equal(cronEventId(new Date("2026-12-29T23:30:00Z")), "cron-2026-12-30");
+  assert.equal(cronEventId(new Date("2026-07-01T05:00:00Z")), "cron-2026-07-01");
+  const ids: (string | undefined)[] = [];
+  const save = async (row: BriefingRow) => {
+    ids.push(row.event_id);
+    return ids.length === 3 ? null : { id: ids.length };
+  };
+  const write = async () => "Podsumowanie.";
+  await createBriefing("cron", { write, save, fetchImpl: web(), now }, "cron-x");
+  await createBriefing("cron", { write, save, fetchImpl: web("http"), now }, "cron-x");
+  assert.equal(await createBriefing("cron", { write, save, fetchImpl: web(), now }, "cron-x"), null);
+  await createBriefing("ręcznie", { write, save, fetchImpl: web(), now });
+  assert.deepEqual(ids, ["cron-x", undefined, "cron-x", undefined]);
 });
 
 test("sekret automatu: tylko dokładny nagłówek", () => {
