@@ -28,3 +28,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Ceny modeli są tylko w `lib/pricing.ts`. Koszt zawsze podpisujemy „szacunek”, a nieznany pokazujemy jako „brak danych”.
 - Wyjątek 5: strona powitalna pod `/` jest dostępna bez logowania. Nie czyta bazy i nie wywołuje modelu. Zalogowana osoba widzi pod `/` czat.
 - Teksty o produkcie zaczynaj od przeczytania `PRODUKT.md`. Strona powitalna opisuje tylko to, co naprawdę jest w kodzie.
+- Wyjątek 7: bez logowania dostępne są też ikony (`/icon/*`, `/apple-icon`, `/favicon.ico`), podgląd linku (`/opengraph-image`) i `/manifest.webmanifest`. Nie zawierają żadnych danych.
+- Wygląd: strony po zalogowaniu używają `app/PageHeader.tsx`, a puste miejsca `app/EmptyState.tsx`. Odstępy, rozmiary tekstu i kolory bierz ze zmiennych w `app/globals.css`.

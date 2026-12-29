@@ -2,7 +2,6 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import Link from "next/link";
 import { Fragment, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { type PreparedImage, prepareImage } from "@/lib/image-client";
@@ -18,11 +17,10 @@ import {
 } from "@/lib/images";
 import { type Fragment as KnowledgeFragment, citedFragments } from "@/lib/knowledge-sources";
 import type { CurrentUser } from "@/lib/auth";
-import { EXAMPLE_QUESTION, PRODUCT_NAME } from "@/lib/product";
+import { EXAMPLE_QUESTION, PRODUCT_NAME, PRODUCT_TAGLINE } from "@/lib/product";
 import type { Profile } from "@/lib/profile";
 import Analysis from "./Analysis";
-import ThemeToggle from "./ThemeToggle";
-import UserMenu from "./UserMenu";
+import PageHeader from "./PageHeader";
 import { TOOL_LABELS } from "@/lib/tool-labels";
 
 type SourcePart = { type: "source-url"; sourceId: string; url: string; title?: string };
@@ -323,53 +321,9 @@ export default function Chat({ user }: { user: CurrentUser }) {
 
   return (
     <main className="chat">
-      <header className="top">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            SN
-          </span>
-          <div>
-            <h1>{PRODUCT_NAME}</h1>
-            <p className="tagline">Szkice odpowiedzi, pogoda, święta, wyszukiwanie i obrazy</p>
-          </div>
-        </div>
-        <div className="top-actions">
-          <ThemeToggle />
-          <button type="button" className="secondary" disabled={isBusy} onClick={handleNewConversation}>
-            Nowa rozmowa
-          </button>
-          <Link className="secondary" href="/history">
-            Historia
-          </Link>
-          {user.isAdmin && (
-            <>
-              <Link className="secondary" href="/upload">
-                Baza wiedzy
-              </Link>
-              <Link className="secondary" href="/admin/dashboard">
-                Panel
-              </Link>
-            </>
-          )}
-          <Link className="secondary" href="/email-triage">
-            Triage
-          </Link>
-          <Link className="secondary" href="/misje">
-            Misje
-          </Link>
-          <Link className="secondary" href="/briefings">
-            Briefingi
-          </Link>
-          <Link className="secondary" href="/profile">
-            Profil
-          </Link>
-          <Link className="secondary" href="/dashboard">
-            Podróże
-          </Link>
-          <UserMenu user={user} />
-        </div>
-      </header>
+      <PageHeader user={user} path="/" title={PRODUCT_NAME} tagline={PRODUCT_TAGLINE} />
 
+      <div className="chat-bar">
       <nav className="tabs" aria-label="Tryb">
         <button
           type="button"
@@ -377,7 +331,7 @@ export default function Chat({ user }: { user: CurrentUser }) {
           aria-pressed={mode === "chat"}
           onClick={() => setMode("chat")}
         >
-          Czat
+          Rozmowa
         </button>
         <button
           type="button"
@@ -385,9 +339,15 @@ export default function Chat({ user }: { user: CurrentUser }) {
           aria-pressed={mode === "analysis"}
           onClick={() => setMode("analysis")}
         >
-          Analiza wiadomości
+          Analiza<span className="wide-only">&nbsp;wiadomości</span>
         </button>
       </nav>
+        {mode === "chat" && (
+          <button type="button" className="secondary" disabled={isBusy} onClick={handleNewConversation}>
+            Nowa rozmowa
+          </button>
+        )}
+      </div>
 
       {/* Oba tryby zostają w pamięci, więc przełączanie nie kasuje rozmowy ani wyniku. */}
       <div className="mode" hidden={mode !== "analysis"}>
@@ -409,7 +369,7 @@ export default function Chat({ user }: { user: CurrentUser }) {
             return (
               <Fragment key={message.id}>
                 <div className={`message ${message.role}`}>
-                  <strong>{message.role === "user" ? "Ty" : "Chatbot"}</strong>
+                  <strong>{message.role === "user" ? "Ty" : PRODUCT_NAME}</strong>
                   {steps.length > 0 && (
                     <ol className="tool-labels" aria-label="Kroki agenta">
                       {steps.map((step) => (
@@ -485,7 +445,7 @@ export default function Chat({ user }: { user: CurrentUser }) {
 
           {!isLoading && messages.length === 0 && greeting && (
             <div className="message assistant">
-              <strong>Chatbot</strong>
+              <strong>{PRODUCT_NAME}</strong>
               <p>{greeting}</p>
             </div>
           )}
@@ -581,6 +541,8 @@ export default function Chat({ user }: { user: CurrentUser }) {
           </button>
         </div>
 
+        {/* Podpowiedzi tylko w pustej rozmowie. Później zostaje więcej miejsca na odpowiedzi. */}
+        {messages.length === 0 && (
         <div className="suggestions" aria-label="Podpowiedzi opisów obrazu">
           <span className="suggestions-label">Podpowiedzi obrazów:</span>
           {IMAGE_PROMPT_SUGGESTIONS.map((suggestion) => (
@@ -599,6 +561,7 @@ export default function Chat({ user }: { user: CurrentUser }) {
             </button>
           ))}
         </div>
+        )}
         </div>
       </div>
     </main>

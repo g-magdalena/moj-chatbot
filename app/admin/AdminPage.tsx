@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import ThemeToggle from "@/app/ThemeToggle";
-import UserMenu from "@/app/UserMenu";
+import PageHeader from "@/app/PageHeader";
 import type { CurrentUser } from "@/lib/auth";
 import { reportEvent } from "@/lib/usage";
 
@@ -42,24 +41,7 @@ export default function AdminPage({
 }) {
   return (
     <main className="chat admin">
-      <header className="top">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            SN
-          </span>
-          <div>
-            <h1>{title}</h1>
-            <p className="tagline">{tagline}</p>
-          </div>
-        </div>
-        <div className="top-actions">
-          <ThemeToggle />
-          <Link className="secondary" href="/">
-            Czat
-          </Link>
-          <UserMenu user={user} />
-        </div>
-      </header>
+      <PageHeader user={user} path="/admin/dashboard" title={title} tagline={tagline} />
 
       {user.isAdmin && (
         <nav className="tabs" aria-label="Panel administratora">

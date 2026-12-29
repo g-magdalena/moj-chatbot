@@ -13,10 +13,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const next = safeNextPath(params.next);
   if (await getUserSession()) redirect(next);
+  const isConfigured = publicSupabaseConfig() !== null;
+  // Na ekranie jest zwykły komunikat, a przyczyna trafia do logów serwera.
+  if (!isConfigured) console.error("Brakuje NEXT_PUBLIC_SUPABASE_URL lub NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.");
   return (
     <LoginForm
       next={next}
-      isConfigured={publicSupabaseConfig() !== null}
+      isConfigured={isConfigured}
       problem={loginProblemMessage(params.blad)}
       startMode={params.tryb === "rejestracja" ? "signup" : "login"}
     />

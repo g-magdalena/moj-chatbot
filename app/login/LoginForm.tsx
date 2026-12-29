@@ -155,8 +155,7 @@ export default function LoginForm({ next, isConfigured, problem, startMode }: Pr
           </>
         ) : (
           <p className="error" role="alert">
-            Logowanie jest niedostępne: na serwerze brakuje NEXT_PUBLIC_SUPABASE_URL lub
-            NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.
+            Logowanie jest chwilowo niedostępne. Spróbuj ponownie później.
           </p>
         )}
 

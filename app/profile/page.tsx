@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { requireSession } from "@/lib/auth";
 import type { Profile } from "@/lib/profile";
 import { loadProfile } from "@/lib/profile-store";
-import ThemeToggle from "../ThemeToggle";
-import UserMenu from "../UserMenu";
+import PageHeader from "../PageHeader";
 import ProfileEditor from "./ProfileEditor";
 
 export const metadata: Metadata = { title: "Profil" };
@@ -22,27 +20,7 @@ export default async function ProfilePage() {
 
   return (
     <main className="chat profile">
-      <header className="top">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            SN
-          </span>
-          <div>
-            <h1>Profil</h1>
-            <p className="tagline">To agent o Tobie pamięta</p>
-          </div>
-        </div>
-        <div className="top-actions">
-          <ThemeToggle />
-          <Link className="secondary" href="/">
-            Czat
-          </Link>
-          <Link className="secondary" href="/history">
-            Historia
-          </Link>
-          <UserMenu user={user} />
-        </div>
-      </header>
+      <PageHeader user={user} path="/profile" title="Profil" tagline="To agent o Tobie pamięta" />
       {profile ? (
         <ProfileEditor initial={profile} />
       ) : (

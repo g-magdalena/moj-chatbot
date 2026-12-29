@@ -24,7 +24,7 @@ export default function Triage() {
       });
       const data = (await res.json().catch(() => null)) as { karty?: TriageCard[]; message?: string } | null;
       if (res.ok && data?.karty) setCards(data.karty);
-      else setError(data?.message ?? `Serwer przerwał odpowiedź (HTTP ${res.status}). Spróbuj ponownie.`);
+      else setError(data?.message ?? "Serwer nie zdążył odpowiedzieć. Spróbuj ponownie.");
     } catch {
       setError("Brak połączenia z serwerem.");
     } finally {

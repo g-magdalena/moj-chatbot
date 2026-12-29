@@ -52,6 +52,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
+  // Ikony, podgląd linku i manifest są publiczne: pobierają je przeglądarki i komunikatory bez logowania.
   // /auth/callback samo zakłada sesję i nie może stracić ciasteczka rozpoczętego logowania.
-  matcher: ["/((?!_next/|auth/callback$|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: ["/((?!_next/|auth/callback$|favicon.ico$|icon/[a-z0-9]+$|apple-icon$|opengraph-image$|manifest.webmanifest$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
 };

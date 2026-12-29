@@ -49,7 +49,7 @@ export default function Analysis() {
         setFailure({ message: data.message, details: data.details });
       } else {
         // Np. przekroczony czas na hostingu: serwer nie zdążył oddać JSON.
-        setFailure({ message: `Odpowiedź serwera została przerwana (HTTP ${res.status}). Spróbuj ponownie.` });
+        setFailure({ message: "Serwer nie zdążył odpowiedzieć. Spróbuj ponownie." });
       }
     } catch {
       setFailure({ message: "Brak połączenia z serwerem." });

@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { requireSession } from "@/lib/auth";
 import { type SavedBriefing, listBriefings } from "@/lib/briefings-store";
 import { fetchedAtLabel } from "@/lib/http";
-import ThemeToggle from "../ThemeToggle";
-import UserMenu from "../UserMenu";
+import EmptyState from "../EmptyState";
+import PageHeader from "../PageHeader";
 
 export const metadata: Metadata = { title: "Briefingi" };
+
+// Skąd wziął się raport. Techniczna nazwa zostaje w nawiasie.
+const TRIGGER_LABELS: Record<string, string> = {
+  cron: "codzienny (cron)",
+  webhook: "z innego systemu (webhook)",
+};
 
 // Linki w briefingu wstawia nasz kod, więc można je kliknąć. Treść z webhooka pochodzi z zewnątrz i zostaje zwykłym tekstem.
 function Content({ content, trigger }: { content: string; trigger: string }) {
@@ -42,31 +47,18 @@ export default async function BriefingsPage() {
 
   return (
     <main className="chat">
-      <header className="top">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            SN
-          </span>
-          <div>
-            <h1>Briefingi</h1>
-            <p className="tagline">Raporty, które agent przygotował sam. 20 ostatnich, godziny w czasie polskim.</p>
-          </div>
-        </div>
-        <div className="top-actions">
-          <ThemeToggle />
-          <Link className="secondary" href="/">
-            Czat
-          </Link>
-          <UserMenu user={user} />
-        </div>
-      </header>
+      <PageHeader user={user} path="/briefings" title="Briefingi" tagline="20 ostatnich raportów, które agent przygotował sam" />
 
       {briefings === null && (
         <p className="error" role="alert">
           Nie udało się wczytać briefingów z bazy. Odśwież stronę za chwilę.
         </p>
       )}
-      {briefings?.length === 0 && <p>Nie ma jeszcze żadnych briefingów.</p>}
+      {briefings?.length === 0 && (
+        <EmptyState title="Nie ma jeszcze żadnych briefingów" action={{ href: "/misje", label: "Przygotuj raport teraz" }}>
+          Agent dodaje nowy briefing codziennie rano. Nic nie musisz robić.
+        </EmptyState>
+      )}
       {briefings && briefings.length > 0 && (
         <ul className="history-list">
           {briefings.map(({ id, created_at, content, status, trigger_type }) => (
@@ -76,7 +68,7 @@ export default async function BriefingsPage() {
                   <b>
                     <time dateTime={created_at}>{fetchedAtLabel(new Date(created_at))}</time>
                   </b>
-                  <span className="priority">{trigger_type}</span>
+                  <span className="priority">{TRIGGER_LABELS[trigger_type] ?? trigger_type}</span>
                   <span className={`priority status-${status}`}>{status}</span>
                 </summary>
                 <Content content={content} trigger={trigger_type} />

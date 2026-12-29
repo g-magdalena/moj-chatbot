@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireSession } from "@/lib/auth";
 import { type ConversationSummary, listConversations } from "@/lib/conversations";
-import ThemeToggle from "../ThemeToggle";
-import UserMenu from "../UserMenu";
+import EmptyState from "../EmptyState";
+import PageHeader from "../PageHeader";
 
 export const metadata: Metadata = { title: "Historia rozmów" };
 
@@ -30,34 +30,18 @@ export default async function HistoryPage() {
 
   return (
     <main className="chat history">
-      <header className="top">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            SN
-          </span>
-          <div>
-            <h1>Historia rozmów</h1>
-            <p className="tagline">Kliknij rozmowę, żeby do niej wrócić</p>
-          </div>
-        </div>
-        <div className="top-actions">
-          <ThemeToggle />
-          <Link className="secondary" href="/">
-            Czat
-          </Link>
-          <Link className="secondary" href="/?rozmowa=nowa">
-            Nowa rozmowa
-          </Link>
-          <UserMenu user={user} />
-        </div>
-      </header>
+      <PageHeader user={user} path="/history" title="Historia rozmów" tagline="Kliknij rozmowę, żeby do niej wrócić" />
 
       {conversations === null && (
         <p className="error" role="alert">
           Nie udało się wczytać historii z bazy. Odśwież stronę za chwilę.
         </p>
       )}
-      {conversations?.length === 0 && <p>Nie masz jeszcze zapisanych rozmów.</p>}
+      {conversations?.length === 0 && (
+        <EmptyState title="Nie masz jeszcze zapisanych rozmów" action={{ href: "/", label: "Zacznij rozmowę" }}>
+          Rozmowa zapisze się tutaj sama po pierwszej odpowiedzi agenta.
+        </EmptyState>
+      )}
       {conversations && conversations.length > 0 && (
         <ul className="history-list">
           {conversations.map(({ id, title, createdAt, messageCount }) => (

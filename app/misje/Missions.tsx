@@ -44,7 +44,7 @@ export default function Missions({ missions }: { missions: MissionInfo[] }) {
       });
       const data = (await res.json().catch(() => null)) as { wynik?: MissionResult; message?: string } | null;
       if (res.ok && data?.wynik) setResult(data.wynik);
-      else setError(data?.message ?? `Serwer przerwał odpowiedź (HTTP ${res.status}). Spróbuj ponownie.`);
+      else setError(data?.message ?? "Serwer nie zdążył odpowiedzieć. Spróbuj ponownie.");
     } catch {
       setError("Brak połączenia z serwerem.");
     } finally {

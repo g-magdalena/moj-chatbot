@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { requireSession } from "@/lib/auth";
 import { type DocumentSummary, listDocuments } from "@/lib/knowledge";
 import { reportEvent } from "@/lib/usage";
-import ThemeToggle from "../ThemeToggle";
-import UserMenu from "../UserMenu";
+import PageHeader from "../PageHeader";
 import DocumentList from "./DocumentList";
 import UploadForm from "./UploadForm";
 
@@ -27,24 +25,7 @@ export default async function UploadPage() {
 
   return (
     <main className="chat upload">
-      <header className="top">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            SN
-          </span>
-          <div>
-            <h1>Baza wiedzy</h1>
-            <p className="tagline">Dokumenty, z których ma korzystać agent</p>
-          </div>
-        </div>
-        <div className="top-actions">
-          <ThemeToggle />
-          <Link className="secondary" href="/">
-            Czat
-          </Link>
-          <UserMenu user={user} />
-        </div>
-      </header>
+      <PageHeader user={user} path="/upload" title="Baza wiedzy" tagline="Dokumenty, z których ma korzystać agent" />
 
       {user.isAdmin ? (
         <>

@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useRef, useState } from "react";
 import { SOURCES, type SourceId, type TravelCard } from "@/lib/travel-types";
 import type { CurrentUser } from "@/lib/auth";
-import ThemeToggle from "../ThemeToggle";
-import UserMenu from "../UserMenu";
+import EmptyState from "../EmptyState";
+import PageHeader from "../PageHeader";
 
 type Trip = { miasto: string; data: string };
 type Cards = Partial<Record<SourceId, TravelCard>>; // brak wpisu = „Ładuję…”
@@ -86,24 +85,7 @@ export default function Dashboard({ user, defaultDate, awaria }: Props) {
 
   return (
     <main className="chat dashboard">
-      <header className="top">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            SN
-          </span>
-          <div>
-            <h1>Asystent podróży</h1>
-            <p className="tagline">Pogoda, waluty, święta, Wikipedia i czas na jednym ekranie</p>
-          </div>
-        </div>
-        <div className="top-actions">
-          <ThemeToggle />
-          <Link className="secondary" href="/">
-            Czat
-          </Link>
-          <UserMenu user={user} />
-        </div>
-      </header>
+      <PageHeader user={user} path="/dashboard" title="Asystent podróży" tagline="Pogoda, waluty, święta, Wikipedia i czas na jednym ekranie" />
 
       <form className="trip-form" onSubmit={handleSubmit}>
         <label>
@@ -135,6 +117,12 @@ export default function Dashboard({ user, defaultDate, awaria }: Props) {
         <p className="error" role="alert">
           {notFound}
         </p>
+      )}
+
+      {!trip && !notFound && (
+        <EmptyState title="Wpisz miasto i datę">
+          Zobaczysz pogodę, kurs waluty, święta i czas na miejscu, a agent napisze krótkie podsumowanie.
+        </EmptyState>
       )}
 
       {trip && (
