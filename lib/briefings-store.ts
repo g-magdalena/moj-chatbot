@@ -18,3 +18,15 @@ export async function briefingExists(eventId: string): Promise<boolean> {
   if (error) throw new Error(`Nie sprawdzono, czy briefing już jest: ${error.message}`);
   return data.length > 0;
 }
+
+export type SavedBriefing = { id: number; created_at: string; content: string; status: string; trigger_type: string };
+
+// Wywołuj dopiero po sprawdzeniu zalogowanej osoby: ta tabela nie ma własnych reguł dostępu.
+export async function listBriefings(limit = 20): Promise<SavedBriefing[]> {
+  const { data, error } = await briefingsTable()
+    .select("id,created_at,content,status,trigger_type")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(`Nie wczytano briefingów: ${error.message}`);
+  return data;
+}

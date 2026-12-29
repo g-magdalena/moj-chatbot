@@ -341,6 +341,9 @@ export default function Chat({ user }: { user: CurrentUser }) {
           <Link className="secondary" href="/misje">
             Misje
           </Link>
+          <Link className="secondary" href="/briefings">
+            Briefingi
+          </Link>
           <Link className="secondary" href="/profile">
             Profil
           </Link>

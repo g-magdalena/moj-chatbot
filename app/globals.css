@@ -1431,6 +1431,70 @@ ol.tool-labels li + li::before {
   font-size: 0.85rem;
 }
 
+/* ---------- Briefingi ---------- */
+
+.briefing-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.briefing-summary::before {
+  content: "▸";
+  color: var(--link);
+}
+
+details[open] > .briefing-summary::before {
+  content: "▾";
+}
+
+.briefing-summary b {
+  flex: 1 1 200px;
+}
+
+.history-list .briefing-summary .priority {
+  font-size: 0.85rem;
+}
+
+.history-list .priority.status-ok {
+  border-color: currentColor;
+  color: var(--link);
+}
+
+.history-list .priority.status-częściowy {
+  border-color: currentColor;
+  color: var(--warning);
+}
+
+.history-list .priority.status-błąd {
+  border-color: currentColor;
+  color: var(--danger);
+}
+
+.briefing-content {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* W treści raportu nie działa wygląd listy historii: linki i tekst mają zwykły styl. */
+.history-list .briefing-content span {
+  color: inherit;
+  font-size: inherit;
+}
+
+.history-list .briefing-content a {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  text-decoration: underline;
+}
+
 /* ---------- Profil ---------- */
 
 .profile-row {
