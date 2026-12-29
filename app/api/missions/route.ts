@@ -1,0 +1,33 @@
+import { getUserSession } from "@/lib/auth";
+import { createResearcher } from "@/lib/mission-research";
+import { readMissionRequest, runMission } from "@/lib/missions";
+import { createStructuredGenerator } from "@/lib/structured";
+
+// Misje: nazwa misji i pola formularza → wynik na ekran. Niczego nie wysyła i nie zapisuje.
+export async function POST(req: Request) {
+  // Najpierw sesja. Bez niej kończymy tutaj i model nie jest wywoływany.
+  if (!(await getUserSession())) {
+    return Response.json({ message: "Sesja wygasła. Odśwież stronę i zaloguj się." }, { status: 401 });
+  }
+
+  const request = readMissionRequest(await req.json().catch(() => null));
+  if ("message" in request) return Response.json(request, { status: 400 });
+
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  const modelId = process.env.OPENROUTER_MODEL;
+  if (!apiKey || !modelId) {
+    return Response.json(
+      { message: "Brak konfiguracji: uzupełnij OPENROUTER_API_KEY i OPENROUTER_MODEL, a potem uruchom serwer ponownie." },
+      { status: 503 },
+    );
+  }
+
+  const config = { apiKey, modelId };
+  const outcome = await runMission(request, {
+    research: createResearcher(config),
+    generate: createStructuredGenerator(config),
+  });
+  return outcome.ok
+    ? Response.json({ wynik: outcome.wynik }, { headers: { "Cache-Control": "no-store" } })
+    : Response.json({ message: outcome.message }, { status: 502 });
+}
