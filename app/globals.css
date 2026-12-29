@@ -1639,3 +1639,9 @@ details[open] > .briefing-summary::before {
   margin: 8px 0 0;
   white-space: pre-wrap;
 }
+
+/* Obrazek z obcego adresu w odpowiedzi agenta: sam opis, bez pobierania. */
+.blocked-image {
+  font-style: italic;
+  opacity: 0.75;
+}

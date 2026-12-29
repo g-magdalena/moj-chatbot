@@ -3,7 +3,7 @@ import { publicSupabaseConfig } from "./supabase-config";
 
 // Jedyne miejsce, które łączy się z tabelami w Supabase. Tylko dla serwera.
 // Baza widzi zapytanie jako zalogowaną osobę, więc RLS przepuszcza wyłącznie jej wiersze.
-// Jedyny wyjątek to tabela briefings: patrz briefingsTable niżej.
+// Wyjątki to tabele briefings i api_usage: patrz tableWithSecretKey niżej.
 
 const DB_TIMEOUT_MS = 10_000;
 
@@ -19,10 +19,9 @@ export function createUserDb(accessToken: string): SupabaseClient {
   return createClient(config.url, config.key, { accessToken: async () => accessToken, global: { fetch: freshFetch } });
 }
 
-// Raporty agenta (lekcja 9). Harmonogram i webhook nie mają zalogowanej osoby, więc ta jedna tabela
-// korzysta z klucza secret, który omija RLS. Funkcja oddaje tylko tabelę briefings, a nie całe połączenie,
-// żeby tym kluczem nie dało się przypadkiem czytać rozmów, profili ani dokumentów.
-export function briefingsTable() {
+// Klucz secret omija RLS. Funkcja oddaje tylko jedną z wymienionych tabel, a nie całe połączenie,
+// żeby tym kluczem nie dało się przypadkiem czytać rozmów, profili, notatek ani dokumentów.
+function tableWithSecretKey(name: "briefings" | "api_usage") {
   if (typeof window !== "undefined") throw new Error("Baza jest dostępna tylko na serwerze.");
   const url = publicSupabaseConfig()?.url;
   const secretKey = process.env.SUPABASE_SECRET_KEY;
@@ -30,5 +29,12 @@ export function briefingsTable() {
   return createClient(url, secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { fetch: freshFetch },
-  }).from("briefings");
+  }).from(name);
 }
+
+// Raporty agenta (lekcja 9). Harmonogram i webhook nie mają zalogowanej osoby.
+export const briefingsTable = () => tableWithSecretKey("briefings");
+
+// Licznik wywołań modelu (lekcja 10). Nikt nie ma do niego dostępu z przeglądarki,
+// więc nikt nie skasuje własnego licznika. Używać dopiero po sprawdzeniu logowania.
+export const usageTable = () => tableWithSecretKey("api_usage");

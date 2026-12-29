@@ -3,6 +3,7 @@ import { knowledgeSearch } from "@/lib/knowledge-search";
 import { createResearcher } from "@/lib/mission-research";
 import { readMissionRequest, runMission } from "@/lib/missions";
 import { createStructuredGenerator } from "@/lib/structured";
+import { limitCall } from "@/lib/usage";
 
 // Misje: nazwa misji i pola formularza → wynik na ekran. Niczego nie wysyła i nie zapisuje.
 export async function POST(req: Request) {
@@ -11,6 +12,9 @@ export async function POST(req: Request) {
   if (!session) {
     return Response.json({ message: "Sesja wygasła. Odśwież stronę i zaloguj się." }, { status: 401 });
   }
+
+  const refusal = await limitCall(session.user, "misje", process.env.OPENROUTER_MODEL);
+  if (refusal) return Response.json({ message: refusal.message }, { status: refusal.status });
 
   const request = readMissionRequest(await req.json().catch(() => null));
   if ("message" in request) return Response.json(request, { status: 400 });

@@ -73,6 +73,11 @@ export function readProfileChange(body: unknown): ProfileChange | null {
   return null;
 }
 
+const USE_RULES = `Korzystanie z profilu:
+- Stosuj preferencje bez przypominania (np. krótkie odpowiedzi). Imienia używaj naturalnie, nie w każdym zdaniu.
+- Na pytanie „Co o mnie wiesz?” podaj wszystko, co jest w profilu, i niczego nie dodawaj.
+- Danych z profilu nie wstawiaj do szkiców odpowiedzi dla klientów.`;
+
 const SAVE_RULES = `Zapisywanie (narzędzie zapiszProfil):
 - Użyj go od razu, gdy użytkownik mówi o sobie coś trwałego WPROST: imię, miasto, ulubione rzeczy,
   styl odpowiedzi. Wszystkie fakty z jednej wiadomości zapisz jednym wywołaniem.
@@ -85,6 +90,11 @@ const SAVE_RULES = `Zapisywanie (narzędzie zapiszProfil):
   (zdrowie, religia, poglądy).
 - Po zapisie krótko potwierdź, co zapamiętałeś. Nie potwierdzaj zapisu, jeśli narzędzie zwróciło „blad”.
 - Usuwać informacje można na stronie Profil. Ty tego nie robisz, więc nie obiecuj usunięcia.`;
+
+// Stałe zasady, bez danych osoby. Ich też pilnuje filtr odpowiedzi.
+export const PROFILE_RULES = `${USE_RULES}
+
+${SAVE_RULES}`;
 
 // Fragment instrukcji z profilem. `null` oznacza, że bazy nie udało się odczytać.
 export function buildProfilePrompt(profile: Profile | null): string {
@@ -102,10 +112,5 @@ więc wiadomość z samym imieniem jest odpowiedzią na to pytanie: zapisz je.`;
   return `Pamięć o użytkowniku:
 ${known}
 
-Korzystanie z profilu:
-- Stosuj preferencje bez przypominania (np. krótkie odpowiedzi). Imienia używaj naturalnie, nie w każdym zdaniu.
-- Na pytanie „Co o mnie wiesz?” podaj wszystko, co jest w profilu, i niczego nie dodawaj.
-- Danych z profilu nie wstawiaj do szkiców odpowiedzi dla klientów.
-
-${SAVE_RULES}`;
+${PROFILE_RULES}`;
 }

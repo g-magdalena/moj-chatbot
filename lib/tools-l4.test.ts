@@ -3,9 +3,10 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { calculate } from "./calculator.ts";
 import { getCurrency } from "./currency.ts";
-import { createNotesStore, notesFor } from "./notes.ts";
+import { createNotesStore } from "./notes.ts";
 import { getWikipediaSummary, shortenSummary } from "./wikipedia.ts";
 
 const NOW = () => new Date("2026-11-28T16:40:00Z"); // 17:40 w Polsce
@@ -180,46 +181,43 @@ test("kalkulator: nie przyjmuje tekstu ani kodu zamiast liczb", () => {
 
 // ---------- notatki ----------
 
-test("notatki: zapisz i pokaż", () => {
-  const notes = createNotesStore(NOW);
+// Atrapa tabeli notes. O tym, że każdy widzi tylko swoje, decyduje RLS w bazie, a nie ten kod.
+function fakeNotes(failure?: string) {
+  const rows: { id: number; content: string; created_at: string }[] = [];
+  const error = failure ? { message: failure } : null;
+  const db = {
+    from: (table: string) => {
+      assert.equal(table, "notes");
+      return {
+        select: () => ({
+          order: () => ({ limit: async (max: number) => ({ data: error ? null : [...rows].reverse().slice(0, max), error }) }),
+        }),
+        insert: (row: { content: string }) => {
+          assert.deepEqual(Object.keys(row), ["content"], "user_id wpisuje baza, a nie aplikacja");
+          const saved = { id: rows.length + 1, created_at: NOW().toISOString(), ...row };
+          if (!error) rows.push(saved);
+          return { select: () => ({ single: async () => ({ data: error ? null : saved, error }) }) };
+        },
+      };
+    },
+  } as unknown as SupabaseClient;
+  return createNotesStore(db, NOW);
+}
 
-  const saved = notes({ akcja: "zapisz", tresc: "sprawdzić ceny lotów do Lizbony" });
-  const list = notes({ akcja: "pokaz" });
+test("notatki: zapisz i pokaż, od najstarszej", async () => {
+  const notes = fakeNotes();
 
-  assert.ok("zapisano" in saved && saved.zapisano.tresc === "sprawdzić ceny lotów do Lizbony");
-  assert.ok("notatki" in list);
-  assert.deepEqual(
-    list.notatki.map((n) => n.tresc),
-    ["sprawdzić ceny lotów do Lizbony"],
-  );
-  assert.ok(list.uwaga.includes("pamięci serwera"));
+  const saved = await notes({ akcja: "zapisz", tresc: " sprawdzić ceny lotów " });
+  await notes({ akcja: "zapisz", tresc: "druga" });
+  const list = await notes({ akcja: "pokaz" });
+
+  assert.ok("zapisano" in saved && saved.zapisano.tresc === "sprawdzić ceny lotów");
+  assert.ok("notatki" in list && list.liczbaNotatek === 2);
+  assert.deepEqual(list.notatki.map((note) => note.tresc), ["sprawdzić ceny lotów", "druga"]);
 });
 
-test("notatki: każda osoba ma własną listę", () => {
-  notesFor("osoba-a")({ akcja: "zapisz", tresc: "tajne A" });
-
-  const other = notesFor("osoba-b")({ akcja: "pokaz" });
-  const own = notesFor("osoba-a")({ akcja: "pokaz" });
-
-  assert.ok("notatki" in other && "notatki" in own);
-  assert.equal(other.notatki.length, 0);
-  assert.equal(own.notatki[0].tresc, "tajne A");
-});
-
-test("notatki: pusta i za długa notatka dają komunikat", () => {
-  const notes = createNotesStore(NOW);
-
-  assert.deepEqual(notes({ akcja: "zapisz", tresc: "  " }), { blad: "Podaj treść notatki do zapisania." });
-  assert.ok("blad" in notes({ akcja: "zapisz", tresc: "x".repeat(501) }));
-});
-
-test("notatki: po 50 notatkach najstarsza jest usuwana", () => {
-  const notes = createNotesStore(NOW);
-  for (let i = 1; i <= 51; i++) notes({ akcja: "zapisz", tresc: `notatka ${i}` });
-
-  const list = notes({ akcja: "pokaz" });
-
-  assert.ok("notatki" in list);
-  assert.equal(list.liczbaNotatek, 50);
-  assert.equal(list.notatki[0].tresc, "notatka 2");
+test("notatki: pusta i za długa notatka oraz awaria bazy dają komunikat", async () => {
+  assert.deepEqual(await fakeNotes()({ akcja: "zapisz", tresc: "  " }), { blad: "Podaj treść notatki do zapisania." });
+  assert.ok("blad" in (await fakeNotes()({ akcja: "zapisz", tresc: "x".repeat(501) })));
+  for (const akcja of ["zapisz", "pokaz"] as const) assert.ok("blad" in (await fakeNotes("awaria")({ akcja, tresc: "x" })));
 });

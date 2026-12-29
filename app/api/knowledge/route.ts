@@ -1,22 +1,34 @@
 import { getUserSession } from "@/lib/auth";
 import { checkDocument } from "@/lib/chunks";
 import { createEmbedder } from "@/lib/embeddings";
+import { checkDocumentCommands } from "@/lib/input-guard";
 import { deleteDocuments, importDocument } from "@/lib/knowledge";
 import type { ImportEvent } from "@/lib/knowledge-types";
+import { limitCall } from "@/lib/usage";
 
 // Baza wiedzy: POST importuje dokument i na bieżąco zgłasza etapy, DELETE ?id=N usuwa dokument.
-// Każda metoda najpierw sprawdza sesję, zanim dotknie bazy albo modelu.
+// Każda metoda najpierw sprawdza sesję i rolę administratora, zanim dotknie bazy albo modelu.
 function sessionError(): Response {
   return Response.json({ message: "Sesja wygasła. Odśwież stronę i zaloguj się." }, { status: 401 });
+}
+
+function accessError(): Response {
+  return Response.json({ message: "Brak dostępu. Dokumentami zarządza administrator." }, { status: 403 });
 }
 
 export async function POST(req: Request) {
   const session = await getUserSession();
   if (!session) return sessionError();
+  if (!session.user.isAdmin) return accessError();
+
+  const refusal = await limitCall(session.user, "dokumenty", process.env.OPENROUTER_EMBEDDING_MODEL);
+  if (refusal) return Response.json({ message: refusal.message }, { status: refusal.status });
 
   const body: unknown = await req.json().catch(() => null);
   const checked = checkDocument(body);
   if ("message" in checked) return Response.json(checked, { status: 400 });
+  const command = checkDocumentCommands(checked.document);
+  if (command) return Response.json({ message: command }, { status: 400 });
 
   const apiKey = process.env.OPENROUTER_API_KEY;
   const modelId = process.env.OPENROUTER_EMBEDDING_MODEL;
@@ -56,6 +68,7 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const session = await getUserSession();
   if (!session) return sessionError();
+  if (!session.user.isAdmin) return accessError();
 
   const id = Number(new URL(req.url).searchParams.get("id"));
   if (!Number.isSafeInteger(id) || id <= 0) {

@@ -84,7 +84,14 @@ function ExternalLink({ node: _node, ...props }: React.ComponentProps<"a"> & { n
   return <a {...props} target="_blank" rel="noopener noreferrer" />;
 }
 
-// Lista „Źródła” pod odpowiedzią: tytuł, klikalny link i czas pobrania.
+// Obrazek w tekście odpowiedzi ma dowolny adres, a przeglądarka pobiera go bez kliknięcia. Ukryte polecenie
+// mogłoby tak wynieść dane z rozmowy, więc go nie ładujemy. Obrazy z narzędzia agenta pokazuje ToolImage.
+function BlockedImage({ alt }: { alt?: string }) {
+  return <span className="blocked-image">[ukryto obrazek z internetu{alt ? `: ${alt}` : ""}]</span>;
+}
+
+const MARKDOWN_COMPONENTS = { a: ExternalLink, img: BlockedImage };
+
 // Źródła z bazy wiedzy: tytuł, podobieństwo i dokładny tekst fragmentu.
 function KnowledgeSources({ fragments }: { fragments: KnowledgeFragment[] }) {
   return (
@@ -104,6 +111,7 @@ function KnowledgeSources({ fragments }: { fragments: KnowledgeFragment[] }) {
   );
 }
 
+// Lista „Źródła” pod odpowiedzią: tytuł, klikalny link i czas pobrania.
 function Sources({ sources, fetchedAt }: { sources: SourcePart[]; fetchedAt?: number }) {
   // To samo źródło może przyjść kilka razy (np. w kolejnych krokach modelu).
   const unique = sources.filter((s, i) => sources.findIndex((o) => o.url === s.url) === i);
@@ -332,9 +340,11 @@ export default function Chat({ user }: { user: CurrentUser }) {
           <Link className="secondary" href="/history">
             Historia
           </Link>
-          <Link className="secondary" href="/upload">
-            Baza wiedzy
-          </Link>
+          {user.isAdmin && (
+            <Link className="secondary" href="/upload">
+              Baza wiedzy
+            </Link>
+          )}
           <Link className="secondary" href="/email-triage">
             Triage
           </Link>
@@ -421,7 +431,7 @@ export default function Chat({ user }: { user: CurrentUser }) {
                     // wyświetlany, więc model nie wstrzyknie na stronę własnego kodu.
                     return message.role === "assistant" ? (
                       <div key={`${message.id}-${i}`} className="markdown">
-                        <ReactMarkdown components={{ a: ExternalLink }}>{part.text}</ReactMarkdown>
+                        <ReactMarkdown components={MARKDOWN_COMPONENTS}>{part.text}</ReactMarkdown>
                       </div>
                     ) : (
                       <p key={`${message.id}-${i}`}>{part.text}</p>
@@ -529,7 +539,6 @@ export default function Chat({ user }: { user: CurrentUser }) {
             placeholder={photo ? "Zapytaj o zdjęcie..." : "Napisz wiadomość albo opis obrazu..."}
             aria-label="Wiadomość"
             value={input}
-            maxLength={2000}
             onChange={(e) => setInput(e.target.value)}
           />
           <button type="submit" disabled={(isEmpty && !photo) || isBusy}>

@@ -26,9 +26,11 @@ export default async function TriagePage() {
           <Link className="secondary" href="/">
             Czat
           </Link>
-          <Link className="secondary" href="/upload">
-            Baza wiedzy
-          </Link>
+          {user.isAdmin && (
+            <Link className="secondary" href="/upload">
+              Baza wiedzy
+            </Link>
+          )}
           <UserMenu user={user} />
         </div>
       </header>

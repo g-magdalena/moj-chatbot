@@ -14,10 +14,12 @@ export default async function UploadPage() {
   const { user, db } = await requireSession("/upload");
 
   let documents: DocumentSummary[] | null = null;
-  try {
-    documents = await listDocuments(db);
-  } catch (error) {
-    console.error(error);
+  if (user.isAdmin) {
+    try {
+      documents = await listDocuments(db);
+    } catch (error) {
+      console.error(error);
+    }
   }
 
   return (
@@ -41,15 +43,22 @@ export default async function UploadPage() {
         </div>
       </header>
 
-      <UploadForm />
-
-      <h2>Dokumenty w bazie</h2>
-      {documents === null ? (
-        <p className="error" role="alert">
-          Nie udało się wczytać listy dokumentów. Odśwież stronę za chwilę.
-        </p>
+      {user.isAdmin ? (
+        <>
+          <UploadForm />
+          <h2>Dokumenty w bazie</h2>
+          {documents === null ? (
+            <p className="error" role="alert">
+              Nie udało się wczytać listy dokumentów. Odśwież stronę za chwilę.
+            </p>
+          ) : (
+            <DocumentList documents={documents} />
+          )}
+        </>
       ) : (
-        <DocumentList documents={documents} />
+        <p className="error" role="alert">
+          Brak dostępu. Dokumentami zarządza administrator.
+        </p>
       )}
     </main>
   );

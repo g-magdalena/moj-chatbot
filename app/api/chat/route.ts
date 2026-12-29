@@ -1,14 +1,19 @@
 import { handleChat } from "@/lib/agent-chat";
 import { getUserSession } from "@/lib/auth";
+import { limitCall } from "@/lib/usage";
 
 // STARY endpoint czatu — do usunięcia, gdy /api/agent działa na Vercel.
 // Korzysta z tej samej logiki co /api/agent (mode "chat").
 export async function POST(req: Request) {
-  if (!(await getUserSession())) {
+  const session = await getUserSession();
+  if (!session) {
     return new Response("Sesja wygasła albo nie ma zalogowanej osoby. Odśwież stronę i zaloguj się.", {
       status: 401,
     });
   }
+
+  const refusal = await limitCall(session.user, "czat", process.env.OPENROUTER_MODEL);
+  if (refusal) return Response.json({ ok: false, code: "limit", message: refusal.message }, { status: refusal.status });
 
   const apiKey = process.env.OPENROUTER_API_KEY;
   const modelId = process.env.OPENROUTER_MODEL;

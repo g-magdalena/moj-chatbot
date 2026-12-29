@@ -1,15 +1,20 @@
 import { handleAnalyze } from "@/lib/agent-analyze";
 import { getUserSession } from "@/lib/auth";
+import { limitCall } from "@/lib/usage";
 
 // STARY endpoint analizy — do usunięcia, gdy /api/agent działa na Vercel.
 // Korzysta z tej samej logiki co /api/agent (mode "analyze").
 export async function POST(req: Request) {
-  if (!(await getUserSession())) {
+  const session = await getUserSession();
+  if (!session) {
     return Response.json(
       { ok: false, code: "session", message: "Sesja wygasła albo nie ma zalogowanej osoby. Odśwież stronę i zaloguj się." },
       { status: 401 },
     );
   }
+
+  const refusal = await limitCall(session.user, "analiza", process.env.OPENROUTER_MODEL);
+  if (refusal) return Response.json({ ok: false, code: "limit", message: refusal.message }, { status: refusal.status });
 
   const apiKey = process.env.OPENROUTER_API_KEY;
   const modelId = process.env.OPENROUTER_MODEL;

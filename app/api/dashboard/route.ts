@@ -2,13 +2,15 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { generateText } from "ai";
 import { getUserSession } from "@/lib/auth";
 import { SUMMARY_INSTRUCTIONS, loadCard, missingSentence, readCardRequest, readSummaryRequest } from "@/lib/travel";
+import { limitCall } from "@/lib/usage";
 
 // Dashboard podróży (lekcja 4, warsztat 3):
 // - akcja "karta": dane jednego z pięciu źródeł, bez modelu,
 // - akcja "podsumowanie": 2–3 zdania od agenta na podstawie pobranych kart.
 export async function POST(req: Request) {
   // Najpierw sesja. Bez niej nie pytamy ani źródeł, ani modelu.
-  if (!(await getUserSession())) {
+  const session = await getUserSession();
+  if (!session) {
     return Response.json({ blad: "Sesja wygasła. Odśwież stronę i zaloguj się." }, { status: 401 });
   }
 
@@ -21,6 +23,10 @@ export async function POST(req: Request) {
   }
 
   if (body?.akcja === "podsumowanie") {
+    // Karty korzystają z darmowych źródeł, więc limit dotyczy tylko podsumowania.
+    const refusal = await limitCall(session.user, "podróże", process.env.OPENROUTER_MODEL);
+    if (refusal) return Response.json({ blad: refusal.message }, { status: refusal.status });
+
     const input = readSummaryRequest(body);
     if (!input) return Response.json({ blad: "Niepoprawne dane do podsumowania." }, { status: 400 });
     const brak = missingSentence(input.brak);

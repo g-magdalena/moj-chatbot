@@ -2,16 +2,21 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { generateImage } from "ai";
 import { getUserSession } from "@/lib/auth";
 import { IMAGE_MODEL_ID, describeImageError, readImagePrompt } from "@/lib/images";
+import { limitCall } from "@/lib/usage";
 
 // Generowanie obrazu (lekcja 3, warsztat 2): Nano Banana 2 przez OpenRouter.
 export async function POST(req: Request) {
   // Najpierw sesja. Bez niej kończymy tutaj i model nie jest wywoływany.
-  if (!(await getUserSession())) {
+  const session = await getUserSession();
+  if (!session) {
     return Response.json(
       { error: "Sesja wygasła albo nie ma zalogowanej osoby. Odśwież stronę i zaloguj się." },
       { status: 401 },
     );
   }
+
+  const refusal = await limitCall(session.user, "obraz", IMAGE_MODEL_ID);
+  if (refusal) return Response.json({ error: refusal.message }, { status: refusal.status });
 
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) {

@@ -14,7 +14,8 @@ export type GeneratedImageOutput =
 // w testach — udawana wersja bez sieci.
 export type ImageGenerator = (opis: string) => Promise<{ image: string; modelId: string | null }>;
 
-export function createImageTool(generate: ImageGenerator) {
+// `refuse` zwraca powód odmowy (np. wyczerpany limit) albo null. Sprawdzamy go przed płatnym wywołaniem.
+export function createImageTool(generate: ImageGenerator, refuse: () => Promise<string | null> = async () => null) {
   return tool({
     description:
       "Generuje obraz (grafikę, logo, plakat, baner, ilustrację) na podstawie opisu po polsku. " +
@@ -23,6 +24,8 @@ export function createImageTool(generate: ImageGenerator) {
       opis: z.string().min(1).max(MAX_IMAGE_PROMPT).describe("Dokładny opis obrazu, do 500 znaków."),
     }),
     execute: async ({ opis }): Promise<GeneratedImageOutput> => {
+      const refusal = await refuse();
+      if (refusal) return { ok: false, opis, blad: refusal };
       try {
         const { image, modelId } = await generate(opis);
         return { ok: true, opis, image, modelId };

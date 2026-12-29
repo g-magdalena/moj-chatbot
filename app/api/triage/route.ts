@@ -3,6 +3,7 @@ import { getUserSession } from "@/lib/auth";
 import { knowledgeSearch } from "@/lib/knowledge-search";
 import { createStructuredGenerator } from "@/lib/structured";
 import { readTriageRequest } from "@/lib/triage";
+import { limitCall } from "@/lib/usage";
 
 // Triage maili: tekst z pola → karty z kategorią, priorytetem i szkicem. Niczego nie wysyła i nie zapisuje.
 export async function POST(req: Request) {
@@ -11,6 +12,9 @@ export async function POST(req: Request) {
   if (!session) {
     return Response.json({ message: "Sesja wygasła. Odśwież stronę i zaloguj się." }, { status: 401 });
   }
+
+  const refusal = await limitCall(session.user, "triage", process.env.OPENROUTER_MODEL);
+  if (refusal) return Response.json({ message: refusal.message }, { status: refusal.status });
 
   const request = readTriageRequest(await req.json().catch(() => null));
   if ("message" in request) return Response.json(request, { status: 400 });

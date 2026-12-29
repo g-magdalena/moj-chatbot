@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { isAdminEmail } from "./admin";
 import { accountDetails, loginPath } from "./login";
 import { createUserDb } from "./supabase";
 import { publicSupabaseConfig } from "./supabase-config";
@@ -10,7 +11,9 @@ import { publicSupabaseConfig } from "./supabase-config";
 // Identyfikator pochodzi wyłącznie ze sprawdzonej sesji, nigdy z zapytania ani od modelu.
 
 // Imię i zdjęcie ma tylko konto połączone z Google.
-export type CurrentUser = { id: string; email: string; name: string | null; avatarUrl: string | null };
+// `isAdmin`: adres ze sprawdzonej sesji jest w ADMIN_EMAILS. Strona używa tego do pokazywania linków,
+// a o dostępie i tak decyduje serwer.
+export type CurrentUser = { id: string; email: string; name: string | null; avatarUrl: string | null; isAdmin: boolean };
 // `db` działa z uprawnieniami tej osoby: baza pokazuje i zmienia tylko jej wiersze.
 export type UserSession = { user: CurrentUser; db: SupabaseClient };
 
@@ -55,7 +58,8 @@ async function verifiedSession(client: SupabaseClient, token: string): Promise<U
   const claims = (await client.auth.getClaims(token)).data?.claims;
   if (!claims?.sub) return null;
   const email = typeof claims.email === "string" ? claims.email : "";
-  return { user: { id: claims.sub, email, ...accountDetails(claims.user_metadata) }, db: createUserDb(token) };
+  const isAdmin = isAdminEmail(email, process.env.ADMIN_EMAILS);
+  return { user: { id: claims.sub, email, ...accountDetails(claims.user_metadata), isAdmin }, db: createUserDb(token) };
 }
 
 // Logowanie przez Google: jednorazowy kod z adresu → sesja w ciasteczkach.

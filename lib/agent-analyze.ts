@@ -8,6 +8,7 @@ import {
   interpretModelOutput,
   readAnalyzeRequest,
 } from "./analysis.ts";
+import { BLOCKED_ANSWER, hasLeak } from "./output-guard.ts";
 import { buildAnalysisInput, buildAnalysisPrompt } from "./studio-nova.ts";
 
 // Tryb "analyze" agenta: wynik strukturalny (analiza JSON z lekcji 2).
@@ -24,6 +25,8 @@ const STATUS: Record<string, number> = {
 };
 
 function respond(result: AnalysisResult) {
+  // Filtr wyjścia: analiza też dostaje instrukcję agenta.
+  if (hasLeak(result)) return Response.json({ ok: false, code: "blocked", message: BLOCKED_ANSWER }, { status: 422 });
   return Response.json(result, { status: result.ok ? 200 : (STATUS[result.code] ?? 500) });
 }
 

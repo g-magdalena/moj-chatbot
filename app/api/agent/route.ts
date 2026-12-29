@@ -5,13 +5,15 @@ import { readAgentMode } from "@/lib/agent-request";
 import { getUserSession } from "@/lib/auth";
 import { readConversationId } from "@/lib/conversation-text";
 import { hasConversation, saveExchange } from "@/lib/conversations";
+import { IMAGE_MODEL_ID } from "@/lib/images";
 import { knowledgeSearch } from "@/lib/knowledge-search";
-import { notesFor } from "@/lib/notes";
+import { createNotesStore } from "@/lib/notes";
 import type { ProfileChange } from "@/lib/profile";
 import { changeProfile, loadProfile } from "@/lib/profile-store";
+import { limitCall } from "@/lib/usage";
 
 // Jeden endpoint agenta (lekcja 3, warsztat 3):
-// - mode "chat": rozmowa ze streamingiem i narzędziami,
+// - mode "chat": rozmowa z narzędziami,
 // - mode "analyze": analiza wiadomości klienta w JSON ze sprawdzeniem schematu.
 export async function POST(req: Request) {
   // Najpierw sesja. Bez niej kończymy tutaj i model nie jest wywoływany.
@@ -22,6 +24,20 @@ export async function POST(req: Request) {
       { status: 401 },
     );
   }
+
+  // Zły format zapytania traktujemy jak brak trybu.
+  const body: unknown = await req.json().catch(() => null);
+  const mode = readAgentMode(body);
+  if (!mode) {
+    return Response.json(
+      { ok: false, code: "input", message: "Nieznany tryb. Dozwolone wartości pola mode: chat, analyze." },
+      { status: 400 },
+    );
+  }
+
+  // Wspólny limit wywołań. Liczy się także wiadomość, którą potem odrzuci walidacja.
+  const refusal = await limitCall(session.user, mode === "chat" ? "czat" : "analiza", process.env.OPENROUTER_MODEL);
+  if (refusal) return Response.json({ ok: false, code: "limit", message: refusal.message }, { status: refusal.status });
 
   // Klucz jest czytany tylko tutaj, na serwerze. Nigdy nie trafia do przeglądarki.
   const apiKey = process.env.OPENROUTER_API_KEY;
@@ -36,10 +52,6 @@ export async function POST(req: Request) {
       { status: 503 },
     );
   }
-
-  // Zły format zapytania traktujemy jak brak trybu.
-  const body: unknown = await req.json().catch(() => null);
-  const mode = readAgentMode(body);
 
   if (mode === "chat") {
     const { db, user } = session;
@@ -72,13 +84,17 @@ export async function POST(req: Request) {
       return null;
     });
     const memory = { profile, save: async (change: ProfileChange) => changeProfile(db, change) };
-    const search = knowledgeSearch(db, apiKey);
-    return handleChat(body, { apiKey, modelId }, undefined, store, memory, search, notesFor(user.id));
+    return handleChat(
+      body,
+      { apiKey, modelId },
+      {
+        store,
+        memory,
+        search: knowledgeSearch(db, apiKey),
+        notes: createNotesStore(db),
+        refuseImage: async () => (await limitCall(user, "obraz", IMAGE_MODEL_ID))?.message ?? null,
+      },
+    );
   }
-  if (mode === "analyze") return handleAnalyze(body, { apiKey, modelId });
-
-  return Response.json(
-    { ok: false, code: "input", message: "Nieznany tryb. Dozwolone wartości pola mode: chat, analyze." },
-    { status: 400 },
-  );
+  return handleAnalyze(body, { apiKey, modelId });
 }
