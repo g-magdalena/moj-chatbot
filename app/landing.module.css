@@ -548,35 +548,9 @@
     .steps li,
     .situations dl > div,
     .faq details {
-      --from-x: 0px;
-      --from-y: 0px;
       animation: odslon linear both;
       animation-timeline: view();
       animation-range: entry 0% entry 90%;
-    }
-
-    .before {
-      --from-x: -48px;
-    }
-
-    .after {
-      --from-x: 48px;
-    }
-
-    .features article {
-      --from-y: 56px;
-    }
-
-    .steps li {
-      --from-x: -32px;
-    }
-
-    .situations dl > div {
-      --from-x: 40px;
-    }
-
-    .faq details {
-      --from-y: 20px;
     }
   }
 }
@@ -603,11 +577,11 @@
   }
 }
 
-/* `translate` zamiast `transform`, żeby nie blokować ruchu przy najechaniu. */
+/* Sam ruch, bez przezroczystości: treść jest widoczna także na wydruku i zrzucie całej strony.
+   `translate` zamiast `transform`, żeby nie blokować ruchu przy najechaniu. */
 @keyframes odslon {
   from {
-    opacity: 0;
-    translate: var(--from-x) var(--from-y);
+    translate: 0 20px;
   }
 }
 
