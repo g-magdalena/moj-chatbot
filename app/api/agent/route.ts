@@ -10,7 +10,8 @@ import { knowledgeSearch } from "@/lib/knowledge-search";
 import { createNotesStore } from "@/lib/notes";
 import type { ProfileChange } from "@/lib/profile";
 import { changeProfile, loadProfile } from "@/lib/profile-store";
-import { limitCall } from "@/lib/usage";
+import type { ReportEvent } from "@/lib/security-events";
+import { limitCall, reportEvent } from "@/lib/usage";
 
 // Jeden endpoint agenta (lekcja 3, warsztat 3):
 // - mode "chat": rozmowa z narzędziami,
@@ -35,9 +36,11 @@ export async function POST(req: Request) {
     );
   }
 
-  // Wspólny limit wywołań. Liczy się także wiadomość, którą potem odrzuci walidacja.
-  const refusal = await limitCall(session.user, mode === "chat" ? "czat" : "analiza", process.env.OPENROUTER_MODEL);
-  if (refusal) return Response.json({ ok: false, code: "limit", message: refusal.message }, { status: refusal.status });
+  // Oba limity: wywołania na godzinę i tokeny na dzień. Liczy się także wiadomość, którą potem odrzuci walidacja.
+  const call = await limitCall(session.user, mode === "chat" ? "czat" : "analiza", process.env.OPENROUTER_MODEL);
+  if (!call.ok) return Response.json({ ok: false, code: "limit", message: call.message }, { status: call.status });
+  const { onUsage } = call;
+  const onEvent: ReportEvent = (kind, reason) => reportEvent(session.user, kind, reason);
 
   // Klucz jest czytany tylko tutaj, na serwerze. Nigdy nie trafia do przeglądarki.
   const apiKey = process.env.OPENROUTER_API_KEY;
@@ -90,11 +93,13 @@ export async function POST(req: Request) {
       {
         store,
         memory,
-        search: knowledgeSearch(db, apiKey),
+        search: knowledgeSearch(db, apiKey, onUsage),
         notes: createNotesStore(db),
-        refuseImage: async () => (await limitCall(user, "obraz", IMAGE_MODEL_ID))?.message ?? null,
+        allowImage: () => limitCall(user, "obraz", IMAGE_MODEL_ID),
+        onUsage,
+        onEvent,
       },
     );
   }
-  return handleAnalyze(body, { apiKey, modelId });
+  return handleAnalyze(body, { apiKey, modelId }, { onUsage, onEvent });
 }

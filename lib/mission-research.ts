@@ -2,6 +2,7 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { generateText, isStepCount } from "ai";
 import { MAX_AGENT_STEPS } from "./agent-request.ts";
 import { describeProviderError } from "./analysis.ts";
+import type { OnUsage } from "./rate-limit.ts";
 
 // Krok 1 misji: zebranie informacji z internetu tym samym wyszukiwaniem, którego używa czat.
 const RESEARCH_TIMEOUT_MS = 60_000;
@@ -29,7 +30,7 @@ export function readPages(sources: readonly SourceLike[]): FoundPage[] {
   return [...pages.values()];
 }
 
-export function createResearcher(config: { apiKey: string; modelId: string }): DoResearch {
+export function createResearcher(config: { apiKey: string; modelId: string }, onUsage?: OnUsage): DoResearch {
   const openrouter = createOpenRouter({ apiKey: config.apiKey });
 
   return async (zadanie) => {
@@ -48,6 +49,7 @@ export function createResearcher(config: { apiKey: string; modelId: string }): D
         stopWhen: isStepCount(MAX_AGENT_STEPS),
         maxRetries: 1,
         abortSignal: signal,
+        onStepEnd: ({ usage, response }) => onUsage?.(usage, response.modelId),
       });
       return { ok: true, notatki: result.text, strony: readPages(result.sources) };
     } catch (error) {

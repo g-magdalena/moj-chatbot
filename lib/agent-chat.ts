@@ -13,13 +13,15 @@ import { type AgentLimits, DEFAULT_LIMITS, type RunMetadata, type StopReason, cr
 import { MAX_AGENT_STEPS, isStepLimitReached } from "./agent-request.ts";
 import { answerForStorage, readConversationId, textForStorage } from "./conversation-text.ts";
 import { IMAGE_MODEL_ID, onlySafeImageParts } from "./images.ts";
-import { createImageTool } from "./image-tool.ts";
+import { type AllowImage, createImageTool } from "./image-tool.ts";
 import { type SearchKnowledge, createKnowledgeTool } from "./knowledge-search.ts";
 import { checkConversation } from "./input-guard.ts";
 import type { NotesStore } from "./notes.ts";
 import { BLOCKED_ANSWER, BLOCKED_SAVE, guardAnswer, hasLeak } from "./output-guard.ts";
 import { type Profile, buildProfilePrompt } from "./profile.ts";
 import { type SaveProfile, createProfileTool } from "./profile-tool.ts";
+import type { OnUsage } from "./rate-limit.ts";
+import type { ReportEvent } from "./security-events.ts";
 import { buildSystemPrompt, onlyConversationMessages } from "./studio-nova.ts";
 import {
   createDiagnosticsTool,
@@ -49,8 +51,10 @@ export type ChatOptions = {
   memory?: ChatMemory;
   search?: SearchKnowledge;
   notes?: NotesStore;
-  // Obraz to osobna płatna usługa, więc narzędzie zużywa własne wywołanie z limitu. Zwraca powód odmowy albo null.
-  refuseImage?: () => Promise<string | null>;
+  // Obraz to osobna płatna usługa, więc narzędzie zużywa własne wywołanie z limitu.
+  allowImage?: AllowImage;
+  onUsage?: OnUsage; // tokeny po każdym kroku rozmowy
+  onEvent?: ReportEvent; // blokady dla panelu bezpieczeństwa, bez treści
 };
 
 // Tryb "chat" agenta: rozmowa z narzędziami. Odpowiedź trafia do przeglądarki dopiero po sprawdzeniu całości.
@@ -58,7 +62,7 @@ export type ChatOptions = {
 export async function handleChat(
   body: unknown,
   config: { apiKey: string; modelId: string },
-  { limits = DEFAULT_LIMITS, store, memory, search, notes, refuseImage }: ChatOptions = {},
+  { limits = DEFAULT_LIMITS, store, memory, search, notes, allowImage, onUsage, onEvent }: ChatOptions = {},
 ) {
   const startedAt = Date.now();
   const taskSignal = AbortSignal.timeout(limits.taskMs);
@@ -69,11 +73,19 @@ export async function handleChat(
     onlySafeImageParts(onlyConversationMessages<UIMessage>((body as { messages?: unknown } | null)?.messages)),
   );
   if ("message" in checked) {
+    await onEvent?.("odrzucone wejście", checked.reason);
     return Response.json({ ok: false, code: "input", message: checked.message }, { status: 400 });
   }
   const { messages } = checked;
 
-  const openrouter = createOpenRouter({ apiKey: config.apiKey });
+  // "strict": dostawca dołącza do odpowiedzi strumieniowanej liczbę zużytych tokenów.
+  const openrouter = createOpenRouter({ apiKey: config.apiKey, compatibility: "strict" });
+
+  // Instrukcja agenta nie może też trafić do notatek ani do profilu.
+  const refuseSave = async (where: string) => {
+    await onEvent?.("zatrzymana odpowiedź", `instrukcja agenta w zapisie: ${where}`);
+    return { blad: BLOCKED_SAVE };
+  };
 
   const allTools = {
     // Gotowe narzędzie OpenRouter: wyszukiwanie wykonuje serwer OpenRouter.
@@ -88,7 +100,7 @@ export async function handleChat(
     czas, // dowolna strefa czasowa
     // Notatki w Supabase, każda osoba ma własne.
     ...(notes && {
-      notatki: createNotesTool(async (input) => (hasLeak(input) ? { blad: BLOCKED_SAVE } : notes(input))),
+      notatki: createNotesTool(async (input) => (hasLeak(input) ? refuseSave("notatki") : notes(input))),
     }),
     sprawdzFirme, // Biała lista VAT (Ministerstwo Finansów)
     diagnostyka: createDiagnosticsTool({
@@ -100,20 +112,21 @@ export async function handleChat(
     ...(search && { searchKnowledge: createKnowledgeTool(search) }),
     // Pamięć o użytkowniku w Supabase (lekcja 5).
     ...(memory && {
-      zapiszProfil: createProfileTool(async (change) => (hasLeak(change) ? { blad: BLOCKED_SAVE } : memory.save(change))),
+      zapiszProfil: createProfileTool(async (change) => (hasLeak(change) ? refuseSave("profil") : memory.save(change))),
     }),
     // Generowanie obrazu: Nano Banana 2 przez OpenRouter. Do modelu wraca tylko krótki tekst.
-    wygenerujObraz: createImageTool(async (opis) => {
+    wygenerujObraz: createImageTool(async (opis, onImageUsage) => {
       const result = await generateImage({
         model: openrouter.imageModel(IMAGE_MODEL_ID),
         prompt: opis,
         abortSignal: taskSignal,
       });
+      await onImageUsage(result.usage, result.calls[0]?.response.modelId);
       return {
         image: `data:${result.image.mediaType};base64,${result.image.base64}`,
         modelId: result.calls[0]?.response.modelId ?? null,
       };
-    }, refuseImage),
+    }, allowImage),
   };
   // Generowanie obrazu trwa dłużej niż 10 s, więc pilnuje go tylko limit całego zadania.
   const tools = guard.wrap(allTools, ["wygenerujObraz"]);
@@ -139,6 +152,8 @@ export async function handleChat(
     // Wyniki poprzednich kroków wracają do modelu automatycznie (stan między krokami).
     stopWhen: isStepCount(MAX_AGENT_STEPS),
     abortSignal: taskSignal,
+    // Zużycie zapisujemy po każdym kroku, więc rozmowa przerwana limitem czasu też się liczy.
+    onStepEnd: ({ usage, response }) => onUsage?.(usage, response.modelId),
     // Po wykorzystaniu limitu wywołań model nie dostaje już narzędzi — ma napisać, co wiadomo.
     // Wyszukiwanie wykonuje OpenRouter; liczymy je jako jedno wywołanie na krok, w którym dało źródła.
     prepareStep: ({ steps: done }) =>
@@ -214,8 +229,9 @@ export async function handleChat(
       return "Model nie odpowiedział. Sprawdź klucz, nazwę modelu i środki na koncie OpenRouter.";
     },
   });
-  const stream = guardAnswer(unchecked, () => {
+  const stream = guardAnswer(unchecked, async () => {
     blocked = true;
+    await onEvent?.("zatrzymana odpowiedź", "instrukcja agenta w odpowiedzi");
   });
   if (!store) return createUIMessageStreamResponse({ stream });
 

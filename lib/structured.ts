@@ -2,6 +2,7 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { NoObjectGeneratedError, Output, generateText } from "ai";
 import type { z } from "zod";
 import { describeProviderError, readModelJson } from "./analysis.ts";
+import type { OnUsage } from "./rate-limit.ts";
 
 // Wynik modelu w ustalonych polach. O tym, czy pasuje do schematu, decyduje serwer, a nie model.
 export type StructuredResult<T> = { ok: true; value: T } | { ok: false; message: string };
@@ -15,7 +16,10 @@ export type StructuredRequest<T> = {
 };
 export type GenerateStructured = <T>(request: StructuredRequest<T>) => Promise<StructuredResult<T>>;
 
-export function createStructuredGenerator(config: { apiKey: string; modelId: string }): GenerateStructured {
+export function createStructuredGenerator(
+  config: { apiKey: string; modelId: string },
+  onUsage?: OnUsage,
+): GenerateStructured {
   const openrouter = createOpenRouter({ apiKey: config.apiKey });
 
   return async ({ name, schema, instructions, prompt, timeoutMs }) => {
@@ -30,6 +34,7 @@ export function createStructuredGenerator(config: { apiKey: string; modelId: str
         output: Output.object({ schema, name }),
         maxRetries: 1,
         abortSignal: signal,
+        onStepEnd: ({ usage, response }) => onUsage?.(usage, response.modelId),
       });
     } catch (error) {
       if (NoObjectGeneratedError.isInstance(error)) {

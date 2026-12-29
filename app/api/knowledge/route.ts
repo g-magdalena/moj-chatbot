@@ -1,10 +1,10 @@
-import { getUserSession } from "@/lib/auth";
+import { type CurrentUser, getUserSession } from "@/lib/auth";
 import { checkDocument } from "@/lib/chunks";
 import { createEmbedder } from "@/lib/embeddings";
 import { checkDocumentCommands } from "@/lib/input-guard";
 import { deleteDocuments, importDocument } from "@/lib/knowledge";
 import type { ImportEvent } from "@/lib/knowledge-types";
-import { limitCall } from "@/lib/usage";
+import { limitCall, reportEvent } from "@/lib/usage";
 
 // Baza wiedzy: POST importuje dokument i na bieżąco zgłasza etapy, DELETE ?id=N usuwa dokument.
 // Każda metoda najpierw sprawdza sesję i rolę administratora, zanim dotknie bazy albo modelu.
@@ -12,23 +12,27 @@ function sessionError(): Response {
   return Response.json({ message: "Sesja wygasła. Odśwież stronę i zaloguj się." }, { status: 401 });
 }
 
-function accessError(): Response {
+async function accessError(user: CurrentUser): Promise<Response> {
+  await reportEvent(user, "brak dostępu", "zmiana bazy wiedzy bez uprawnień administratora");
   return Response.json({ message: "Brak dostępu. Dokumentami zarządza administrator." }, { status: 403 });
 }
 
 export async function POST(req: Request) {
   const session = await getUserSession();
   if (!session) return sessionError();
-  if (!session.user.isAdmin) return accessError();
+  if (!session.user.isAdmin) return accessError(session.user);
 
-  const refusal = await limitCall(session.user, "dokumenty", process.env.OPENROUTER_EMBEDDING_MODEL);
-  if (refusal) return Response.json({ message: refusal.message }, { status: refusal.status });
+  const call = await limitCall(session.user, "dokumenty", process.env.OPENROUTER_EMBEDDING_MODEL);
+  if (!call.ok) return Response.json({ message: call.message }, { status: call.status });
 
   const body: unknown = await req.json().catch(() => null);
   const checked = checkDocument(body);
   if ("message" in checked) return Response.json(checked, { status: 400 });
   const command = checkDocumentCommands(checked.document);
-  if (command) return Response.json({ message: command }, { status: 400 });
+  if (command) {
+    await reportEvent(session.user, "odrzucony dokument", "polecenie dla asystenta AI w treści");
+    return Response.json({ message: command }, { status: 400 });
+  }
 
   const apiKey = process.env.OPENROUTER_API_KEY;
   const modelId = process.env.OPENROUTER_EMBEDDING_MODEL;
@@ -49,7 +53,8 @@ export async function POST(req: Request) {
         if (open) controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       };
       try {
-        await importDocument(session.db, createEmbedder({ apiKey, modelId }), { ...checked.document, replace }, report);
+        const embed = createEmbedder({ apiKey, modelId }, call.onUsage);
+        await importDocument(session.db, embed, { ...checked.document, replace }, report);
       } catch (error) {
         console.error(error);
         report({ type: "blad", stage: "dziele", message: "Baza wiedzy jest niedostępna. Spróbuj ponownie za chwilę." });
@@ -68,7 +73,7 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const session = await getUserSession();
   if (!session) return sessionError();
-  if (!session.user.isAdmin) return accessError();
+  if (!session.user.isAdmin) return accessError(session.user);
 
   const id = Number(new URL(req.url).searchParams.get("id"));
   if (!Number.isSafeInteger(id) || id <= 0) {

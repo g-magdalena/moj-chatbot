@@ -3,7 +3,7 @@ import { publicSupabaseConfig } from "./supabase-config";
 
 // Jedyne miejsce, które łączy się z tabelami w Supabase. Tylko dla serwera.
 // Baza widzi zapytanie jako zalogowaną osobę, więc RLS przepuszcza wyłącznie jej wiersze.
-// Wyjątki to tabele briefings i api_usage: patrz tableWithSecretKey niżej.
+// Wyjątki to tabele briefings, api_usage i security_events: patrz tableWithSecretKey niżej.
 
 const DB_TIMEOUT_MS = 10_000;
 
@@ -21,7 +21,7 @@ export function createUserDb(accessToken: string): SupabaseClient {
 
 // Klucz secret omija RLS. Funkcja oddaje tylko jedną z wymienionych tabel, a nie całe połączenie,
 // żeby tym kluczem nie dało się przypadkiem czytać rozmów, profili, notatek ani dokumentów.
-function tableWithSecretKey(name: "briefings" | "api_usage") {
+function tableWithSecretKey(name: "briefings" | "api_usage" | "security_events") {
   if (typeof window !== "undefined") throw new Error("Baza jest dostępna tylko na serwerze.");
   const url = publicSupabaseConfig()?.url;
   const secretKey = process.env.SUPABASE_SECRET_KEY;
@@ -38,3 +38,6 @@ export const briefingsTable = () => tableWithSecretKey("briefings");
 // Licznik wywołań modelu (lekcja 10). Nikt nie ma do niego dostępu z przeglądarki,
 // więc nikt nie skasuje własnego licznika. Używać dopiero po sprawdzeniu logowania.
 export const usageTable = () => tableWithSecretKey("api_usage");
+
+// Dziennik blokad (lekcja 10). Zapisuje go serwer, a czyta tylko panel administratora.
+export const securityEventsTable = () => tableWithSecretKey("security_events");

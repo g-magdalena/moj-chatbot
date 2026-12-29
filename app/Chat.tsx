@@ -341,9 +341,14 @@ export default function Chat({ user }: { user: CurrentUser }) {
             Historia
           </Link>
           {user.isAdmin && (
-            <Link className="secondary" href="/upload">
-              Baza wiedzy
-            </Link>
+            <>
+              <Link className="secondary" href="/upload">
+                Baza wiedzy
+              </Link>
+              <Link className="secondary" href="/admin/security">
+                Bezpieczeństwo
+              </Link>
+            </>
           )}
           <Link className="secondary" href="/email-triage">
             Triage

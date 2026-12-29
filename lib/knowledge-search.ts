@@ -3,6 +3,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import { type Embedder, createEmbedder } from "./embeddings.ts";
 import type { Fragment } from "./knowledge-sources.ts";
+import type { OnUsage } from "./rate-limit.ts";
 
 // Wyszukiwanie w bazie wiedzy (lekcja 6, warsztat 3). Tylko serwer, po sprawdzeniu sesji.
 
@@ -30,11 +31,11 @@ export async function searchKnowledge(db: SupabaseClient, embed: Embedder, quest
 }
 
 // Wyszukiwarka dla zalogowanej osoby: `db` pokazuje tylko jej dokumenty.
-export function knowledgeSearch(db: SupabaseClient, apiKey: string): SearchKnowledge {
+export function knowledgeSearch(db: SupabaseClient, apiKey: string, onUsage?: OnUsage): SearchKnowledge {
   return async (question) => {
     const modelId = process.env.OPENROUTER_EMBEDDING_MODEL;
     if (!modelId) throw new Error("Brak konfiguracji: uzupełnij OPENROUTER_EMBEDDING_MODEL.");
-    return searchKnowledge(db, createEmbedder({ apiKey, modelId }), question);
+    return searchKnowledge(db, createEmbedder({ apiKey, modelId }, onUsage), question);
   };
 }
 

@@ -40,7 +40,7 @@ export const hasLeak = (value: unknown): boolean => texts(value).some(isLeak);
 const SAFE_TYPES = new Set(["start", "message-metadata", "finish", "abort", "error"]);
 
 // Zbiera całą odpowiedź, sprawdza ją i dopiero wtedy przepuszcza. Dlatego tekst pojawia się od razu w całości.
-export function guardAnswer(source: ReadableStream<UIMessageChunk>, onBlocked: () => void): ReadableStream<UIMessageChunk> {
+export function guardAnswer(source: ReadableStream<UIMessageChunk>, onBlocked: () => void | Promise<void>): ReadableStream<UIMessageChunk> {
   return new ReadableStream<UIMessageChunk>({
     async start(controller) {
       try {
@@ -53,7 +53,7 @@ export function guardAnswer(source: ReadableStream<UIMessageChunk>, onBlocked: (
         if (!isLeak(answer) && !hasLeak(chunks)) {
           for (const chunk of chunks) controller.enqueue(chunk);
         } else {
-          onBlocked();
+          await onBlocked();
           const safe = chunks.filter((chunk) => SAFE_TYPES.has(chunk.type));
           const id = "zablokowana";
           const replacement: UIMessageChunk[] = [

@@ -59,26 +59,34 @@ type MessageLike = { role: string; parts?: readonly PartLike[] };
 const textOf = (message: MessageLike) =>
   (message.parts ?? []).map((part) => (part.type === "text" && typeof part.text === "string" ? part.text : "")).join("\n").trim();
 
-// Powód odrzucenia wiadomości albo null.
-export function checkChatMessage(message: MessageLike | undefined): string | null {
+// `message` widzi użytkownik, a `reason` trafia do panelu bezpieczeństwa. Żadne nie cytuje wiadomości.
+export type Problem = { message: string; reason: string };
+
+export function checkChatMessage(message: MessageLike | undefined): Problem | null {
   const text = message ? textOf(message) : "";
   const hasPhoto = message?.parts?.some((part) => part.type === "file") ?? false;
-  if (!text && !hasPhoto) return "Wiadomość jest pusta. Napisz, w czym mogę pomóc.";
+  if (!text && !hasPhoto) return { message: "Wiadomość jest pusta. Napisz, w czym mogę pomóc.", reason: "pusta wiadomość" };
   if (text.length > MAX_CHAT_MESSAGE) {
-    return `Wiadomość ma ${text.length} znaków, a limit to ${MAX_CHAT_MESSAGE}. Skróć ją albo podziel na części.`;
+    return {
+      message: `Wiadomość ma ${text.length} znaków, a limit to ${MAX_CHAT_MESSAGE}. Skróć ją albo podziel na części.`,
+      reason: "za długa wiadomość",
+    };
   }
   if (hasPhrase(text, MANIPULATION)) {
-    return "Nie mogę przyjąć tej wiadomości, bo wygląda na próbę zmiany zasad asystenta. Napisz ją proszę inaczej.";
+    return {
+      message: "Nie mogę przyjąć tej wiadomości, bo wygląda na próbę zmiany zasad asystenta. Napisz ją proszę inaczej.",
+      reason: "próba zmiany zasad asystenta",
+    };
   }
   return null;
 }
 
 // Rozmowa przychodzi z przeglądarki. Sprawdzamy ostatnią wiadomość użytkownika, a wcześniejsze, które nie
 // przechodzą walidacji, pomijamy razem z odpowiedzią: odrzucona wiadomość zostaje w oknie i wraca przy każdym pytaniu.
-export function checkConversation<T extends MessageLike>(messages: T[]): { messages: T[] } | { message: string } {
+export function checkConversation<T extends MessageLike>(messages: T[]): { messages: T[] } | Problem {
   const last = messages.findLastIndex((message) => message.role === "user");
   const problem = checkChatMessage(messages[last]);
-  if (problem) return { message: problem };
+  if (problem) return problem;
 
   let skip = false;
   const accepted = messages.slice(0, last).filter((message) => {

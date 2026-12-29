@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireSession } from "@/lib/auth";
 import { type DocumentSummary, listDocuments } from "@/lib/knowledge";
+import { reportEvent } from "@/lib/usage";
 import ThemeToggle from "../ThemeToggle";
 import UserMenu from "../UserMenu";
 import DocumentList from "./DocumentList";
@@ -20,6 +21,8 @@ export default async function UploadPage() {
     } catch (error) {
       console.error(error);
     }
+  } else {
+    await reportEvent(user, "brak dostępu", "wejście na stronę bazy wiedzy");
   }
 
   return (

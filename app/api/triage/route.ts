@@ -13,8 +13,8 @@ export async function POST(req: Request) {
     return Response.json({ message: "Sesja wygasła. Odśwież stronę i zaloguj się." }, { status: 401 });
   }
 
-  const refusal = await limitCall(session.user, "triage", process.env.OPENROUTER_MODEL);
-  if (refusal) return Response.json({ message: refusal.message }, { status: refusal.status });
+  const call = await limitCall(session.user, "triage", process.env.OPENROUTER_MODEL);
+  if (!call.ok) return Response.json({ message: call.message }, { status: call.status });
 
   const request = readTriageRequest(await req.json().catch(() => null));
   if ("message" in request) return Response.json(request, { status: 400 });
@@ -29,8 +29,8 @@ export async function POST(req: Request) {
   }
 
   const karty = await runTriage(request.mails, {
-    generate: createStructuredGenerator({ apiKey, modelId }),
-    search: knowledgeSearch(session.db, apiKey),
+    generate: createStructuredGenerator({ apiKey, modelId }, call.onUsage),
+    search: knowledgeSearch(session.db, apiKey, call.onUsage),
   });
   return Response.json({ karty }, { headers: { "Cache-Control": "no-store" } });
 }

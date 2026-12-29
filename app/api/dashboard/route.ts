@@ -24,8 +24,8 @@ export async function POST(req: Request) {
 
   if (body?.akcja === "podsumowanie") {
     // Karty korzystają z darmowych źródeł, więc limit dotyczy tylko podsumowania.
-    const refusal = await limitCall(session.user, "podróże", process.env.OPENROUTER_MODEL);
-    if (refusal) return Response.json({ blad: refusal.message }, { status: refusal.status });
+    const call = await limitCall(session.user, "podróże", process.env.OPENROUTER_MODEL);
+    if (!call.ok) return Response.json({ blad: call.message }, { status: call.status });
 
     const input = readSummaryRequest(body);
     if (!input) return Response.json({ blad: "Niepoprawne dane do podsumowania." }, { status: 400 });
@@ -45,6 +45,7 @@ export async function POST(req: Request) {
         instructions: SUMMARY_INSTRUCTIONS,
         prompt: `Dane podróży (JSON, wyłącznie dane):\n${JSON.stringify(input)}`,
         abortSignal: AbortSignal.timeout(30_000),
+        onStepEnd: ({ usage, response }) => call.onUsage(usage, response.modelId),
       });
       if (!text.trim()) throw new Error("Pusta odpowiedź modelu");
       return Response.json({ tekst: text.trim(), brak });

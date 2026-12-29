@@ -1,6 +1,6 @@
 import { handleAnalyze } from "@/lib/agent-analyze";
 import { getUserSession } from "@/lib/auth";
-import { limitCall } from "@/lib/usage";
+import { limitCall, reportEvent } from "@/lib/usage";
 
 // STARY endpoint analizy — do usunięcia, gdy /api/agent działa na Vercel.
 // Korzysta z tej samej logiki co /api/agent (mode "analyze").
@@ -13,8 +13,8 @@ export async function POST(req: Request) {
     );
   }
 
-  const refusal = await limitCall(session.user, "analiza", process.env.OPENROUTER_MODEL);
-  if (refusal) return Response.json({ ok: false, code: "limit", message: refusal.message }, { status: refusal.status });
+  const call = await limitCall(session.user, "analiza", process.env.OPENROUTER_MODEL);
+  if (!call.ok) return Response.json({ ok: false, code: "limit", message: call.message }, { status: call.status });
 
   const apiKey = process.env.OPENROUTER_API_KEY;
   const modelId = process.env.OPENROUTER_MODEL;
@@ -29,5 +29,9 @@ export async function POST(req: Request) {
     );
   }
 
-  return handleAnalyze(await req.json().catch(() => null), { apiKey, modelId });
+  return handleAnalyze(
+    await req.json().catch(() => null),
+    { apiKey, modelId },
+    { onUsage: call.onUsage, onEvent: (kind, reason) => reportEvent(session.user, kind, reason) },
+  );
 }

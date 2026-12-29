@@ -13,8 +13,8 @@ export async function POST(req: Request) {
     return Response.json({ message: "Sesja wygasła. Odśwież stronę i zaloguj się." }, { status: 401 });
   }
 
-  const refusal = await limitCall(session.user, "misje", process.env.OPENROUTER_MODEL);
-  if (refusal) return Response.json({ message: refusal.message }, { status: refusal.status });
+  const call = await limitCall(session.user, "misje", process.env.OPENROUTER_MODEL);
+  if (!call.ok) return Response.json({ message: call.message }, { status: call.status });
 
   const request = readMissionRequest(await req.json().catch(() => null));
   if ("message" in request) return Response.json(request, { status: 400 });
@@ -30,9 +30,9 @@ export async function POST(req: Request) {
 
   const config = { apiKey, modelId };
   const outcome = await runMission(request, {
-    research: createResearcher(config),
-    generate: createStructuredGenerator(config),
-    search: knowledgeSearch(session.db, apiKey), // tylko dokumenty zalogowanej osoby
+    research: createResearcher(config, call.onUsage),
+    generate: createStructuredGenerator(config, call.onUsage),
+    search: knowledgeSearch(session.db, apiKey, call.onUsage), // tylko dokumenty zalogowanej osoby
   });
   return outcome.ok
     ? Response.json({ wynik: outcome.wynik }, { headers: { "Cache-Control": "no-store" } })

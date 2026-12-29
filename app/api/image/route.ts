@@ -15,8 +15,8 @@ export async function POST(req: Request) {
     );
   }
 
-  const refusal = await limitCall(session.user, "obraz", IMAGE_MODEL_ID);
-  if (refusal) return Response.json({ error: refusal.message }, { status: refusal.status });
+  const call = await limitCall(session.user, "obraz", IMAGE_MODEL_ID);
+  if (!call.ok) return Response.json({ error: call.message }, { status: call.status });
 
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) {
@@ -39,6 +39,8 @@ export async function POST(req: Request) {
       model: openrouter.imageModel(IMAGE_MODEL_ID),
       prompt: input.prompt,
     });
+
+    await call.onUsage(result.usage, result.calls[0]?.response.modelId);
 
     const image = result.image;
     return Response.json({

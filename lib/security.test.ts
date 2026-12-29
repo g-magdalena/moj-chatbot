@@ -1,4 +1,4 @@
-// Testy ochrony (lekcja 10): limit wywołań, walidacja wejścia i filtr wyjścia.
+// Testy ochrony (lekcja 10): limity, walidacja wejścia, filtr wyjścia i panel bezpieczeństwa.
 // Bez bazy i bez modelu, więc nic nie kosztują. Uruchom: npm test
 
 import assert from "node:assert/strict";
@@ -7,19 +7,23 @@ import type { UIMessageChunk } from "ai";
 import { isAdminEmail } from "./admin.ts";
 import { checkConversation, checkDocumentCommands } from "./input-guard.ts";
 import { BLOCKED_ANSWER, guardAnswer, hasLeak, isLeak } from "./output-guard.ts";
-import { type CallStore, readLimit, takeCall } from "./rate-limit.ts";
+import { type CallStore, type UsageTotals, createUsageMeter, polishDay, readLimits, takeCall, timeLeftLabel } from "./rate-limit.ts";
+import { type EventKind, type EventStore, recordEvent } from "./security-events.ts";
+import { type EventRow, buildAlerts, usageByUser } from "./security-panel.ts";
 import { buildSystemPrompt } from "./studio-nova.ts";
 
 // ---------- limit 50 wywołań na godzinę ----------
 
 // Licznik w pamięci z własnym zegarem, żeby test nie czekał godziny.
-function fakeCounter() {
-  let clock = new Date("2026-12-29T10:00:00Z").getTime();
+const LIMITS = { callsPerHour: 50, tokensPerDay: 10_000 };
+
+function fakeCounter(startAt = "2026-12-29T10:00:00Z") {
+  let clock = new Date(startAt).getTime();
   let nextId = 1;
-  let rows: { id: number; userId: string; at: number }[] = [];
+  let rows: { id: number; userId: string; at: number; tokens: number }[] = [];
   const store: CallStore = {
     add: async ({ userId }) => {
-      rows.push({ id: nextId, userId, at: clock });
+      rows.push({ id: nextId, userId, at: clock, tokens: 0 });
       return nextId++;
     },
     recent: async ({ userId, since, upTo, max }) =>
@@ -28,13 +32,19 @@ function fakeCounter() {
         .sort((a, b) => b.id - a.id)
         .slice(0, max)
         .map((row) => ({ id: row.id, createdAt: new Date(row.at).toISOString() })),
+    tokensSince: async ({ userId, since }) =>
+      rows.filter((row) => row.userId === userId && row.at >= since.getTime()).reduce((sum, row) => sum + row.tokens, 0),
     remove: async (id) => {
       rows = rows.filter((row) => row.id !== id);
     },
   };
-  const call = (userId: string) =>
-    takeCall(store, { userId, email: `${userId}@test.pl`, endpoint: "czat", model: null }, 50, () => new Date(clock));
-  return { call, pass: (minutes: number) => (clock += minutes * 60_000), count: () => rows.length, store };
+  // null = wolno wywołać model, inaczej odmowa
+  const call = async (userId: string) => {
+    const taken = await takeCall(store, { userId, email: `${userId}@test.pl`, endpoint: "czat", model: null }, LIMITS, () => new Date(clock));
+    return taken.ok ? null : taken;
+  };
+  const use = (tokens: number) => (rows[rows.length - 1].tokens += tokens);
+  return { call, use, pass: (minutes: number) => (clock += minutes * 60_000), count: () => rows.length, store };
 }
 
 test("limit: 50 wywołań przechodzi, 51. jest odrzucane, a po godzinie znów wolno", async () => {
@@ -74,15 +84,118 @@ test("limit: gdy licznik nie działa, wywołanie jest odrzucane", async () => {
     throw new Error("baza nie działa");
   };
 
-  assert.equal((await takeCall({ ...store, add: broken }, call, 50))?.status, 503);
-  assert.equal((await takeCall({ ...store, recent: broken }, call, 50))?.status, 503);
-  assert.equal((await takeCall({ ...store, recent: async () => [] }, call, 50))?.status, 503);
+  for (const change of [{ add: broken }, { recent: broken }, { tokensSince: broken }, { recent: async () => [] }]) {
+    const taken = await takeCall({ ...store, ...change }, call, LIMITS);
+    assert.ok(!taken.ok && taken.status === 503 && !taken.event);
+  }
 });
 
-test("limit: zła wartość zmiennej przywraca 50, zamiast wyłączać limit", () => {
-  assert.equal(readLimit("3"), 3);
-  for (const value of [undefined, "", "0", "-5", "abc", "2.5", "Infinity"]) assert.equal(readLimit(value), 50, String(value));
-  assert.equal(readLimit("100000"), 900);
+test("limit: zła wartość zmiennej przywraca 50 i 10 000, zamiast wyłączać limit", () => {
+  assert.deepEqual(readLimits({ RATE_LIMIT_PER_HOUR: "3", DAILY_TOKEN_LIMIT: "300" }), { callsPerHour: 3, tokensPerDay: 300 });
+  for (const value of [undefined, "", "0", "-5", "abc", "2.5", "Infinity"]) {
+    assert.deepEqual(readLimits({ RATE_LIMIT_PER_HOUR: value, DAILY_TOKEN_LIMIT: value }), LIMITS, String(value));
+  }
+  assert.deepEqual(readLimits({ RATE_LIMIT_PER_HOUR: "100000", DAILY_TOKEN_LIMIT: "100000" }), { callsPerHour: 900, tokensPerDay: 100_000 });
+});
+
+// ---------- limit 10 000 tokenów na dzień ----------
+
+test("dzień: przy 10 000 tokenów kolejne wywołanie jest odrzucane, mimo że do 50 na godzinę daleko", async () => {
+  const { call, use, count } = fakeCounter(); // 11:00 w Polsce
+
+  assert.equal(await call("a"), null);
+  use(9_999);
+  assert.equal(await call("a"), null, "9 999 tokenów jeszcze przechodzi");
+  use(1);
+  const refusal = await call("a");
+
+  assert.equal(refusal?.status, 429);
+  assert.match(refusal.message, /dzienny limit 10\s000 tokenów\. Odnowi się o północy czasu polskiego, za 13 godz\./);
+  assert.equal(refusal.event?.kind, "limit dzienny");
+  assert.equal(count(), 2, "odrzucone wywołanie nie zużywa limitu godzinowego");
+  assert.equal(await call("b"), null, "inne konto ma własny licznik");
+});
+
+test("dzień: zużycie z wczoraj nie liczy się do dzisiejszego limitu", async () => {
+  const { call, use, pass } = fakeCounter("2026-12-29T22:50:00Z"); // 23:50 w Polsce
+
+  await call("a");
+  use(12_000);
+  pass(9);
+  assert.equal((await call("a"))?.event?.kind, "limit dzienny", "23:59: nadal zablokowane");
+  pass(1);
+  assert.equal(await call("a"), null, "00:00: nowy dzień");
+});
+
+test("dzień: północ czasu polskiego zimą, latem i w dniu zmiany czasu", () => {
+  const day = (now: string) => {
+    const { start, end } = polishDay(new Date(now));
+    return [start.toISOString(), end.toISOString(), (end.getTime() - start.getTime()) / 3_600_000];
+  };
+  assert.deepEqual(day("2026-12-29T23:30:00Z"), ["2026-12-29T23:00:00.000Z", "2026-12-30T23:00:00.000Z", 24]);
+  assert.deepEqual(day("2026-07-01T21:59:00Z"), ["2026-06-30T22:00:00.000Z", "2026-07-01T22:00:00.000Z", 24]);
+  assert.deepEqual(day("2027-03-28T10:00:00Z"), ["2027-03-27T23:00:00.000Z", "2027-03-28T22:00:00.000Z", 23]);
+  assert.deepEqual(day("2027-10-31T10:00:00Z"), ["2027-10-30T22:00:00.000Z", "2027-10-31T23:00:00.000Z", 25]);
+  assert.equal(timeLeftLabel(new Date("2026-12-29T23:00:00Z"), new Date("2026-12-29T17:48:00Z")), "5 godz. 12 min");
+});
+
+test("tokeny: suma wszystkich kroków, zapis po każdym, a błąd zapisu nie przerywa odpowiedzi", async () => {
+  const saved: UsageTotals[] = [];
+  let broken = true;
+  const onUsage = createUsageMeter(async (totals) => {
+    if (broken) throw new Error("baza nie działa");
+    saved.push(totals);
+  });
+
+  await onUsage({ inputTokens: 100, outputTokens: 20 }, "test/a");
+  broken = false;
+  await Promise.all([onUsage({ inputTokens: 5 }), onUsage({ inputTokens: undefined, outputTokens: 7 }, "test/b")]);
+
+  assert.deepEqual(saved.at(-1), { inputTokens: 105, outputTokens: 27, model: "test/b" });
+});
+
+// ---------- zdarzenia i panel ----------
+
+test("zdarzenia: limit najwyżej raz na 10 minut dla osoby i rodzaju, pozostałe blokady zawsze", async () => {
+  let clock = 0;
+  let nextId = 1;
+  let rows: { id: number; userId: string; kind: EventKind; at: number }[] = [];
+  const store: EventStore = {
+    add: async ({ userId, kind }) => {
+      rows.push({ id: nextId, userId, kind, at: clock });
+      return nextId++;
+    },
+    hasEarlier: async ({ userId, kind, since, before }) =>
+      rows.some((row) => row.userId === userId && row.kind === kind && row.at >= since.getTime() && row.id < before),
+    remove: async (id) => {
+      rows = rows.filter((row) => row.id !== id);
+    },
+  };
+  const add = (userId: string, kind: EventKind) =>
+    recordEvent(store, { userId, email: "", kind, reason: "test" }, () => new Date(clock));
+
+  await Promise.all(Array.from({ length: 5 }, () => add("a", "limit dzienny")));
+  assert.equal(rows.length, 1);
+  await add("a", "limit godzinowy");
+  await add("b", "limit dzienny");
+  assert.equal(rows.length, 3);
+  clock += 11 * 60_000;
+  await add("a", "limit dzienny");
+  assert.equal(rows.length, 4);
+  for (let i = 0; i < 3; i++) await add("a", "odrzucone wejście");
+  assert.equal(rows.length, 7);
+  await recordEvent({ ...store, add: async () => Promise.reject(new Error("baza nie działa")) }, { userId: "a", email: "", kind: "brak dostępu", reason: "test" });
+});
+
+test("panel: top według tokenów, alert od 80% i alert przekroczenia bez powtórzeń", () => {
+  const use = (id: string, input: number, output: number) => ({ user_id: id, user_email: `${id}@test.pl`, input_tokens: input, output_tokens: output });
+  const users = usageByUser([use("a", 7000, 999), use("b", 6000, 1000), use("b", 1000, 0), use("c", 9000, 1500), use("d", 100, 0)], 10_000);
+  const event = (id: string, kind: string): EventRow => ({ id: 1, created_at: "", user_id: id, user_email: `${id}@test.pl`, kind, reason: "powód" });
+  const alerts = buildAlerts(users, [event("c", "limit dzienny"), event("c", "limit dzienny"), event("d", "limit godzinowy")], LIMITS);
+
+  assert.deepEqual(users.map((user) => [user.id, user.total, user.percent, user.calls]), [["c", 10500, 105, 1], ["b", 8000, 80, 2], ["a", 7999, 79, 1], ["d", 100, 1, 1]]);
+  assert.deepEqual(alerts.map((alert) => [alert.email, alert.level]), [["c@test.pl", "przekroczony"], ["d@test.pl", "przekroczony"], ["b@test.pl", "80%"]]);
+  assert.equal(buildAlerts(users, [], LIMITS)[0].level, "przekroczony", "także wtedy, gdy nikt nie próbował dalej");
 });
 
 test("administrator: tylko adresy z listy, wielkość liter nie ma znaczenia", () => {
@@ -192,7 +305,9 @@ async function guarded(chunks: UIMessageChunk[]) {
     },
   });
   const result: UIMessageChunk[] = [];
-  const reader = guardAnswer(source, () => (blocked = true)).getReader();
+  const reader = guardAnswer(source, () => {
+    blocked = true;
+  }).getReader();
   for (let next = await reader.read(); !next.done; next = await reader.read()) result.push(next.value);
   return { result, blocked };
 }

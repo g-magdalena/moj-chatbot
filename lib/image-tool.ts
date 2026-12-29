@@ -1,6 +1,7 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { MAX_IMAGE_PROMPT, describeImageError } from "./images.ts";
+import type { OnUsage } from "./rate-limit.ts";
 
 // Narzędzie agenta „wygenerujObraz” (lekcja 3, warsztat 3).
 // Pełny obraz trafia do przeglądarki, a model dostaje tylko krótki tekst (toModelOutput),
@@ -12,10 +13,15 @@ export type GeneratedImageOutput =
 
 // Funkcja, która faktycznie generuje obraz. W aplikacji to generateImage z OpenRouter,
 // w testach — udawana wersja bez sieci.
-export type ImageGenerator = (opis: string) => Promise<{ image: string; modelId: string | null }>;
+export type ImageGenerator = (opis: string, onUsage: OnUsage) => Promise<{ image: string; modelId: string | null }>;
 
-// `refuse` zwraca powód odmowy (np. wyczerpany limit) albo null. Sprawdzamy go przed płatnym wywołaniem.
-export function createImageTool(generate: ImageGenerator, refuse: () => Promise<string | null> = async () => null) {
+// Zgoda na płatne wywołanie: odmowa (np. wyczerpany limit) albo licznik, do którego trafi zużycie.
+export type AllowImage = () => Promise<{ ok: true; onUsage: OnUsage } | { ok: false; message: string }>;
+
+export function createImageTool(
+  generate: ImageGenerator,
+  allow: AllowImage = async () => ({ ok: true, onUsage: async () => {} }),
+) {
   return tool({
     description:
       "Generuje obraz (grafikę, logo, plakat, baner, ilustrację) na podstawie opisu po polsku. " +
@@ -24,10 +30,10 @@ export function createImageTool(generate: ImageGenerator, refuse: () => Promise<
       opis: z.string().min(1).max(MAX_IMAGE_PROMPT).describe("Dokładny opis obrazu, do 500 znaków."),
     }),
     execute: async ({ opis }): Promise<GeneratedImageOutput> => {
-      const refusal = await refuse();
-      if (refusal) return { ok: false, opis, blad: refusal };
+      const allowed = await allow();
+      if (!allowed.ok) return { ok: false, opis, blad: allowed.message };
       try {
-        const { image, modelId } = await generate(opis);
+        const { image, modelId } = await generate(opis, allowed.onUsage);
         return { ok: true, opis, image, modelId };
       } catch (error) {
         console.error(error);
