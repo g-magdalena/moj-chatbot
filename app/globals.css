@@ -1132,6 +1132,46 @@ ol.tool-labels li + li::before {
   margin-top: 14px;
 }
 
+.mission-contract {
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.mission-contract summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mission-contract dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 16px;
+  margin: 12px 0 0;
+}
+
+.mission-contract dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.mission-contract dd {
+  margin: 0;
+}
+
+.mission-field textarea {
+  font-weight: 400;
+}
+
+.mission-result blockquote {
+  margin: 4px 0 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--border);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 .citation {
   margin-left: 4px;
   font-size: 0.85em;
@@ -1141,9 +1181,12 @@ ol.tool-labels li + li::before {
   overflow-x: auto;
 }
 
+.mission-table table.wide {
+  min-width: 520px;
+}
+
 .mission-table table {
   width: 100%;
-  min-width: 520px;
   border-collapse: collapse;
 }
 

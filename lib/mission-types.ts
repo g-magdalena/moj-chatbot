@@ -1,14 +1,19 @@
 // Kształt misji i jej wyniku (lekcja 8). Same typy, więc działają też w przeglądarce.
 
-export type MissionField = { nazwa: string; etykieta: string; podpowiedz: string; maks: number };
-export type MissionInfo = { id: string; nazwa: string; opis: string; pola: MissionField[] };
+// `wiersze` zamienia pole w duże pole na wklejony tekst.
+export type MissionField = { nazwa: string; etykieta: string; podpowiedz: string; maks: number; wiersze?: number };
+// Kontrakt misji: pięć linijek pokazywanych pod jej nazwą.
+export type MissionContract = { cel: string; wejscie: string; narzedzia: string; wynik: string; kontrola: string };
+export type MissionInfo = { id: string; nazwa: string; opis: string; kontrakt: MissionContract; pola: MissionField[] };
 
 // Tekst z numerami źródeł z listy pod wynikiem.
 export type Cited = { tekst: string; zrodla: number[] };
-export type Source = { numer: number; url: string; tytul: string };
+// Strona z internetu ma adres, a dokument z bazy wiedzy ma cytat.
+export type Source = { numer: number; tytul: string; url?: string; cytat?: string };
 
 export type MissionSection =
   | { typ: "tekst"; tytul: string; tekst: string }
+  | { typ: "szkic"; tytul: string; tekst: string }
   | { typ: "lista"; tytul: string; punkty: Cited[] }
   | { typ: "tabela"; tytul: string; kolumny: string[]; wiersze: { nazwa: string; komorki: Cited[] }[] };
 

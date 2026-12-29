@@ -1,4 +1,5 @@
 import { getUserSession } from "@/lib/auth";
+import { knowledgeSearch } from "@/lib/knowledge-search";
 import { createResearcher } from "@/lib/mission-research";
 import { readMissionRequest, runMission } from "@/lib/missions";
 import { createStructuredGenerator } from "@/lib/structured";
@@ -6,7 +7,8 @@ import { createStructuredGenerator } from "@/lib/structured";
 // Misje: nazwa misji i pola formularza → wynik na ekran. Niczego nie wysyła i nie zapisuje.
 export async function POST(req: Request) {
   // Najpierw sesja. Bez niej kończymy tutaj i model nie jest wywoływany.
-  if (!(await getUserSession())) {
+  const session = await getUserSession();
+  if (!session) {
     return Response.json({ message: "Sesja wygasła. Odśwież stronę i zaloguj się." }, { status: 401 });
   }
 
@@ -26,6 +28,7 @@ export async function POST(req: Request) {
   const outcome = await runMission(request, {
     research: createResearcher(config),
     generate: createStructuredGenerator(config),
+    search: knowledgeSearch(session.db, apiKey), // tylko dokumenty zalogowanej osoby
   });
   return outcome.ok
     ? Response.json({ wynik: outcome.wynik }, { headers: { "Cache-Control": "no-store" } })

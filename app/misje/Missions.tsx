@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { Cited, MissionInfo, MissionResult, MissionSection } from "@/lib/mission-types";
+import CopyButton from "../CopyButton";
+import type { Cited, MissionField, MissionInfo, MissionResult, MissionSection } from "@/lib/mission-types";
+import { MARKER } from "@/lib/triage";
 
 export default function Missions({ missions }: { missions: MissionInfo[] }) {
   const [selected, setSelected] = useState(missions[0]);
@@ -12,6 +14,14 @@ export default function Missions({ missions }: { missions: MissionInfo[] }) {
 
   const key = (field: string) => `${selected.id}-${field}`;
   const isIncomplete = selected.pola.some((field) => !values[key(field.nazwa)]?.trim());
+
+  const inputProps = (field: MissionField) => ({
+    maxLength: field.maks,
+    placeholder: field.podpowiedz,
+    value: values[key(field.nazwa)] ?? "",
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setValues({ ...values, [key(field.nazwa)]: e.target.value }),
+  });
 
   function handleSelect(mission: MissionInfo) {
     setSelected(mission);
@@ -60,17 +70,31 @@ export default function Missions({ missions }: { missions: MissionInfo[] }) {
         ))}
       </div>
 
+      <details className="mission-contract" key={selected.id}>
+        <summary>Jak działa ta misja</summary>
+        <dl>
+          <dt>Cel</dt>
+          <dd>{selected.kontrakt.cel}</dd>
+          <dt>Wejście</dt>
+          <dd>{selected.kontrakt.wejscie}</dd>
+          <dt>Narzędzia</dt>
+          <dd>{selected.kontrakt.narzedzia}</dd>
+          <dt>Wynik</dt>
+          <dd>{selected.kontrakt.wynik}</dd>
+          <dt>Co sprawdzasz</dt>
+          <dd>{selected.kontrakt.kontrola}</dd>
+        </dl>
+      </details>
+
       <form className="analysis-form" onSubmit={handleSubmit}>
         {selected.pola.map((field) => (
           <label key={key(field.nazwa)} className="mission-field">
             {field.etykieta}
-            <input
-              type="text"
-              maxLength={field.maks}
-              placeholder={field.podpowiedz}
-              value={values[key(field.nazwa)] ?? ""}
-              onChange={(e) => setValues({ ...values, [key(field.nazwa)]: e.target.value })}
-            />
+            {field.wiersze ? (
+              <textarea rows={field.wiersze} {...inputProps(field)} />
+            ) : (
+              <input type="text" {...inputProps(field)} />
+            )}
           </label>
         ))}
         <button type="submit" disabled={isBusy || isIncomplete}>
@@ -105,14 +129,19 @@ function Result({ result }: { result: MissionResult }) {
       <section>
         <h2>Źródła</h2>
         {result.zrodla.length === 0 ? (
-          <p>Brak źródeł: wyszukiwanie nic nie zwróciło.</p>
+          <p>Brak: ten wynik nie opiera się na żadnym źródle.</p>
         ) : (
           <ol>
             {result.zrodla.map((source) => (
               <li key={source.numer} id={`zrodlo-${source.numer}`} value={source.numer}>
-                <a href={source.url} target="_blank" rel="noopener noreferrer">
-                  {source.tytul}
-                </a>
+                {source.url ? (
+                  <a href={source.url} target="_blank" rel="noopener noreferrer">
+                    {source.tytul}
+                  </a>
+                ) : (
+                  <strong>📎 {source.tytul}</strong>
+                )}
+                {source.cytat && <blockquote>{source.cytat}</blockquote>}
               </li>
             ))}
           </ol>
@@ -130,6 +159,18 @@ function Result({ result }: { result: MissionResult }) {
 
 function Section({ section }: { section: MissionSection }) {
   if (section.typ === "tekst") return <p>{section.tekst}</p>;
+  if (section.typ === "szkic") {
+    return (
+      <>
+        <p className="draft">
+          {section.tekst.split(MARKER).map((part, index) => (index % 2 ? <mark key={index}>{part}</mark> : part))}
+        </p>
+        <div className="triage-actions">
+          <CopyButton text={section.tekst} label="Kopiuj szkic" />
+        </div>
+      </>
+    );
+  }
   if (section.typ === "lista") {
     return (
       <ul>
@@ -143,10 +184,10 @@ function Section({ section }: { section: MissionSection }) {
   }
   return (
     <div className="mission-table" tabIndex={0} role="region" aria-label={section.tytul}>
-      <table>
+      <table className={section.kolumny.length > 1 ? "wide" : undefined}>
         <thead>
           <tr>
-            <th scope="col">Kryterium</th>
+            <th scope="col">{section.kolumny.length > 1 ? "Kryterium" : "Pytanie"}</th>
             {section.kolumny.map((name) => (
               <th key={name} scope="col">
                 {name}

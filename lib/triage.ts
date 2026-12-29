@@ -66,7 +66,7 @@ export function readTriageRequest(body: unknown): { mails: Mail[] } | { message:
   return { mails };
 }
 
-const amounts = (text: string) =>
+export const amounts = (text: string) =>
   [...text.matchAll(/(\d[\d \u00a0]*(?:[.,]\d+)?)\s*(?:zł|pln)/giu)].map((match) =>
     Number(match[1].replace(/[ \u00a0]/g, "").replace(",", ".")),
   );
