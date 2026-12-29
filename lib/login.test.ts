@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
+import { checkChatMessage } from "./input-guard.ts";
 import { test } from "node:test";
 import {
   accountDetails,
   authErrorMessage,
   checkCredentials,
+  isLandingRequest,
   loginPath,
   loginProblemMessage,
   oauthProblem,
   safeNextPath,
 } from "./login.ts";
+import { EXAMPLE_QUESTION } from "./product.ts";
 
 test("powrót po logowaniu: tylko strony tej aplikacji", () => {
   assert.equal(safeNextPath("/upload"), "/upload");
@@ -75,4 +78,17 @@ test("błędy Supabase są po polsku", () => {
   assert.match(authErrorMessage({ status: 429 }), /Za dużo prób/);
   assert.match(authErrorMessage({ name: "AuthRetryableFetchError", status: 0 }), /Brak połączenia/);
   assert.match(authErrorMessage({ code: "cos_nowego" }), /Nie udało się/);
+});
+
+test("bez logowania widać tylko stronę powitalną", () => {
+  const open = (path: string, query = "") => isLandingRequest(path, new URLSearchParams(query));
+  assert.equal(open("/"), true);
+  assert.equal(open("/", "utm_source=mail"), true);
+  assert.equal(open("/", "rozmowa=5"), false);
+  assert.equal(open("/", "error=access_denied"), false);
+  for (const path of ["/misje", "/dashboard", "/admin/security", "/upload", "/history", "//", "/%2F"]) assert.equal(open(path), false, path);
+});
+
+test("przykład ze strony powitalnej przechodzi walidację wejścia", () => {
+  assert.equal(checkChatMessage({ role: "user", parts: [{ type: "text", text: EXAMPLE_QUESTION }] }), null);
 });

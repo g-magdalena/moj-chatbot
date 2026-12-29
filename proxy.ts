@@ -1,9 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
-import { loginPath, oauthProblem } from "@/lib/login";
+import { isLandingRequest, loginPath, oauthProblem } from "@/lib/login";
 import { publicSupabaseConfig } from "@/lib/supabase-config";
 
-// Odświeża sesję Supabase i przenosi niezalogowanych na /login.
+// Odświeża sesję Supabase i przenosi niezalogowanych na /login. Wyjątek: strona powitalna pod „/”.
 // To pierwsza linia: każda strona i każdy endpoint i tak sprawdzają użytkownika same.
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -36,6 +36,8 @@ export async function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
   // Endpointy same odpowiadają 401. Przekierowanie zepsułoby odpowiedź w JSON.
   if (isLoggedIn || pathname === "/login" || pathname.startsWith("/api/")) return response;
+  // Strona powitalna: sama sprawdza sesję i nie pokazuje żadnych danych.
+  if (isLandingRequest(pathname, searchParams)) return response;
 
   // Gdy Supabase nie zna adresu powrotu, odsyła z błędem na stronę główną.
   const problem = pathname === "/" ? oauthProblem(searchParams) : null;

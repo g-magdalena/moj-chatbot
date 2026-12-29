@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { MIN_PASSWORD, authErrorMessage, checkCredentials } from "@/lib/login";
+import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@/lib/product";
 import { getBrowserSupabase } from "@/lib/supabase-browser";
 import ThemeToggle from "../ThemeToggle";
 
@@ -9,10 +10,10 @@ type Mode = "login" | "signup";
 
 // `next` jest już sprawdzony na serwerze: to zawsze strona tej aplikacji.
 // `problem` to komunikat po nieudanym powrocie z Google.
-type Props = { next: string; isConfigured: boolean; problem: string };
+type Props = { next: string; isConfigured: boolean; problem: string; startMode: Mode };
 
-export default function LoginForm({ next, isConfigured, problem }: Props) {
-  const [mode, setMode] = useState<Mode>("login");
+export default function LoginForm({ next, isConfigured, problem, startMode }: Props) {
+  const [mode, setMode] = useState<Mode>(startMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(problem);
@@ -92,8 +93,8 @@ export default function LoginForm({ next, isConfigured, problem }: Props) {
               SN
             </span>
             <div>
-              <h1>Mój chatbot</h1>
-              <p className="tagline">Asystent Studio Nova</p>
+              <h1>{PRODUCT_NAME}</h1>
+              <p className="tagline">{PRODUCT_TAGLINE}</p>
             </div>
           </div>
           <ThemeToggle />

@@ -23,6 +23,10 @@ export function loginPath(next: string, problem?: LoginProblem): string {
   return params.length > 0 ? `/login?${params.join("&")}` : "/login";
 }
 
+// Jedyna strona aplikacji bez logowania: powitalna pod „/”. Link do rozmowy (/?rozmowa=5) dalej wymaga konta.
+export const isLandingRequest = (pathname: string, params: URLSearchParams): boolean =>
+  pathname === "/" && !params.has("rozmowa") && oauthProblem(params) === null;
+
 // Nieudane logowanie przez Google. W adresie jest tylko krótki kod, więc nikt nie podstawi własnego tekstu.
 const LOGIN_PROBLEMS = {
   anulowano: "Logowanie przez Google zostało anulowane. Możesz spróbować ponownie albo użyć e-maila i hasła.",

@@ -199,6 +199,7 @@ button {
 
 /* Na karcie logowania nagłówek bez linii pod spodem. */
 .login-top {
+  flex-wrap: nowrap;
   padding-bottom: 0;
   border-bottom: none;
 }
@@ -359,6 +360,30 @@ h1 {
 
 .message.assistant > strong {
   color: var(--link);
+}
+
+/* Gotowy przykład w pustej rozmowie: jedno kliknięcie wysyła pytanie. */
+.example {
+  align-self: flex-end;
+  max-width: min(85%, 620px);
+  padding: 12px 16px;
+  border: 1px dashed var(--accent-border);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+}
+
+.example:hover {
+  background: var(--chip-hover);
+}
+
+.example b {
+  display: block;
+  color: var(--chip-text);
 }
 
 /* „Agent pisze…” z animowanymi kropkami. */

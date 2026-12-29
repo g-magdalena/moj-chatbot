@@ -18,6 +18,7 @@ import {
 } from "@/lib/images";
 import { type Fragment as KnowledgeFragment, citedFragments } from "@/lib/knowledge-sources";
 import type { CurrentUser } from "@/lib/auth";
+import { EXAMPLE_QUESTION, PRODUCT_NAME } from "@/lib/product";
 import type { Profile } from "@/lib/profile";
 import Analysis from "./Analysis";
 import ThemeToggle from "./ThemeToggle";
@@ -328,8 +329,8 @@ export default function Chat({ user }: { user: CurrentUser }) {
             SN
           </span>
           <div>
-            <h1>Mój chatbot</h1>
-            <p className="tagline">Asystent Studio Nova: szkice odpowiedzi, pogoda, święta, wyszukiwanie i obrazy</p>
+            <h1>{PRODUCT_NAME}</h1>
+            <p className="tagline">Szkice odpowiedzi, pogoda, święta, wyszukiwanie i obrazy</p>
           </div>
         </div>
         <div className="top-actions">
@@ -487,6 +488,13 @@ export default function Chat({ user }: { user: CurrentUser }) {
               <strong>Chatbot</strong>
               <p>{greeting}</p>
             </div>
+          )}
+
+          {!isLoading && messages.length === 0 && (
+            <button type="button" className="example" disabled={isBusy} onClick={() => send({ text: EXAMPLE_QUESTION })}>
+              <b>Wypróbuj przykład</b>
+              {EXAMPLE_QUESTION}
+            </button>
           )}
 
           {isLoading && (

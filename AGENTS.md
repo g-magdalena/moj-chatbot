@@ -23,3 +23,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Wiadomości i dokumenty sprawdza `lib/input-guard.ts` (zwroty w `lib/blocked-phrases.ts`), a odpowiedzi `lib/output-guard.ts`, zanim trafią na ekran lub do bazy.
 - Dokumenty dodaje i usuwa tylko administrator (`ADMIN_EMAILS`), sprawdzany na serwerze.
 - Agent niczego nie wysyła na zewnątrz. Wartości z `.env.local` nie czytamy, nie wypisujemy i nie zapisujemy w kodzie.
+- Wyjątek 5: strona powitalna pod `/` jest dostępna bez logowania. Nie czyta bazy i nie wywołuje modelu. Zalogowana osoba widzi pod `/` czat.
+- Teksty o produkcie zaczynaj od przeczytania `PRODUKT.md`. Strona powitalna opisuje tylko to, co naprawdę jest w kodzie.

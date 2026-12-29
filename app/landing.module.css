@@ -1,0 +1,681 @@
+/* Strona powitalna (lekcja 11). Kolory bierze z app/globals.css, więc działa w obu trybach.
+   Własne odcienie są tylko w zmiennych poniżej. */
+
+.page {
+  --glow: color-mix(in srgb, var(--accent) 16%, var(--bg));
+  --paper-line: color-mix(in srgb, var(--link) 34%, transparent);
+  --lift: 0 2px 4px rgba(17, 24, 39, 0.06), 0 24px 60px rgba(30, 27, 75, 0.16);
+  --edge: max(20px, calc((100vw - 1120px) / 2));
+
+  overflow-x: clip;
+}
+
+.page h2,
+.page h3,
+.page p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.page h2 {
+  font-size: clamp(1.75rem, 1.2rem + 2.2vw, 2.75rem);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.page h3 {
+  font-size: 1.3rem;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- Pasek ---------- */
+
+.bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px var(--edge);
+}
+
+.name {
+  font-size: 1.1rem;
+  white-space: nowrap;
+}
+
+.barActions {
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* ---------- Góra strony ---------- */
+
+.hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(32px, 5vw, 72px);
+  padding: clamp(32px, 6vw, 88px) var(--edge) clamp(72px, 9vw, 136px);
+}
+
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: -90px 0 0;
+  z-index: -2;
+  background: radial-gradient(60% 75% at 82% 34%, var(--glow), transparent 72%);
+}
+
+.lead h1 {
+  font-size: clamp(2.5rem, 1.5rem + 3.4vw, 4rem);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.lead h1 span {
+  display: block;
+}
+
+.lead p {
+  max-width: 32rem;
+  margin: 24px 0 32px;
+  color: var(--muted);
+  font-size: clamp(1.1rem, 1rem + 0.4vw, 1.3rem);
+}
+
+.cta,
+.cta:hover {
+  color: var(--button-text);
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 14px 30px;
+  border-radius: 14px;
+  background: var(--accent);
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.cta:hover {
+  background: var(--accent-hover);
+}
+
+.papers {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.papers svg {
+  position: absolute;
+  fill: color-mix(in srgb, var(--surface) 55%, transparent);
+  stroke: var(--paper-line);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.papers .paper1 {
+  top: 2%;
+  right: 3%;
+  width: 200px;
+  rotate: 9deg;
+}
+
+.papers .paper2 {
+  right: 36%;
+  bottom: 3%;
+  width: 150px;
+  rotate: -12deg;
+}
+
+.papers .paper3 {
+  right: -30px;
+  bottom: 8%;
+  width: 170px;
+  rotate: 17deg;
+}
+
+/* ---------- Przykład rozmowy ---------- */
+
+.demo {
+  position: relative;
+  margin: 0;
+}
+
+.demo figcaption {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.ask {
+  width: 88%;
+  margin-left: auto !important;
+  padding: 14px 18px;
+  border-radius: 18px 18px 6px 18px;
+  background: var(--bubble-user);
+  color: var(--bubble-user-text);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 6px 18px 18px;
+  background: var(--surface);
+  box-shadow: var(--lift);
+}
+
+.sheet h2 {
+  color: var(--link);
+  font-size: 1rem;
+  letter-spacing: 0;
+}
+
+.sheet .check {
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border);
+  color: var(--warning);
+}
+
+/* ---------- Dziś i z produktem ---------- */
+
+.shift {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  align-items: stretch;
+  padding: 0 var(--edge);
+}
+
+.shift p {
+  margin-top: 16px;
+  font-size: clamp(1.1rem, 1rem + 0.6vw, 1.4rem);
+  line-height: 1.45;
+}
+
+.before {
+  padding: clamp(28px, 4vw, 56px) clamp(24px, 4vw, 56px) clamp(28px, 4vw, 56px) 0;
+  color: var(--muted);
+}
+
+.after {
+  padding: clamp(28px, 4vw, 56px);
+  border-radius: 28px;
+  background: var(--accent);
+  color: var(--button-text);
+}
+
+/* ---------- Trzy rzeczy ---------- */
+
+.features {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 20px;
+  padding: clamp(80px, 11vw, 152px) var(--edge);
+}
+
+.features > h2,
+.wide {
+  grid-column: 1 / -1;
+}
+
+.features > h2 {
+  margin-bottom: 20px;
+}
+
+.features article {
+  padding: clamp(24px, 3vw, 40px);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--surface);
+}
+
+.features article p {
+  margin-top: 10px;
+  color: var(--muted);
+}
+
+.features .wide {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 32px;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.wide h3 {
+  font-size: clamp(1.4rem, 1.1rem + 1.2vw, 2rem);
+}
+
+.features .wide p {
+  color: var(--text);
+}
+
+.gaps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gaps li {
+  padding: 12px 16px;
+  border: 1px dashed var(--accent-border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.gaps li::before {
+  content: "?";
+  margin-right: 12px;
+  color: var(--link);
+  font-weight: 800;
+}
+
+.mails ol {
+  margin: 20px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.mails li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.report table {
+  width: 100%;
+  margin: 20px 0 16px;
+  border-collapse: collapse;
+}
+
+.report th,
+.report td {
+  height: 51px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.report td {
+  color: var(--link);
+}
+
+.report tr:last-child td {
+  color: var(--muted);
+}
+
+/* ---------- Trzy kroki ---------- */
+
+.steps {
+  padding: clamp(64px, 8vw, 112px) var(--edge);
+  background: var(--tabs-bg);
+}
+
+.steps ol {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 32px;
+  margin: 48px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: krok;
+}
+
+.steps li {
+  position: relative;
+  counter-increment: krok;
+}
+
+.steps li::before {
+  content: counter(krok);
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--button-text);
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+
+.steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 26px;
+  left: 68px;
+  right: -16px;
+  border-top: 2px dashed var(--paper-line);
+}
+
+.steps p {
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+/* ---------- Sytuacje ---------- */
+
+.situations {
+  padding: clamp(80px, 11vw, 152px) var(--edge) 0;
+}
+
+.situations dl {
+  margin: 32px 0 0;
+}
+
+.situations dl > div {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 8px 48px;
+  padding: 28px 0;
+  border-top: 1px solid var(--border);
+}
+
+.situations dt {
+  font-size: clamp(1.25rem, 1rem + 1.1vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.situations dd {
+  margin: 0;
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+
+/* ---------- Pytania ---------- */
+
+.faq {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  align-items: start;
+  gap: 32px 64px;
+  padding: clamp(80px, 11vw, 152px) var(--edge);
+}
+
+.faq details {
+  border-bottom: 1px solid var(--border);
+}
+
+.faq summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq summary::after {
+  content: "+";
+  flex: none;
+  color: var(--link);
+  font-size: 1.4rem;
+  line-height: 1.1;
+}
+
+.faq details[open] summary::after {
+  content: "−";
+}
+
+.faq summary:hover {
+  color: var(--link);
+}
+
+.faq details p {
+  max-width: 60ch;
+  padding-bottom: 20px;
+  color: var(--muted);
+}
+
+/* ---------- Dół strony ---------- */
+
+.last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  padding: clamp(56px, 7vw, 96px) var(--edge);
+  background: var(--accent);
+  color: var(--button-text);
+}
+
+.last .cta,
+.last .cta:hover {
+  background: #ffffff;
+  color: #3730a3; /* na białym 9,9:1 */
+}
+
+.last .cta:focus-visible {
+  outline-color: #ffffff;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 28px var(--edge);
+}
+
+.footer span {
+  color: var(--muted);
+}
+
+/* ---------- Ruch: tylko przesunięcie i przezroczystość ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .word {
+    animation: pisz 0.25s ease-out calc(1s + var(--i) * 0.11s) backwards;
+  }
+
+  .ask {
+    animation: wejdz 0.6s ease-out 0.25s backwards;
+  }
+
+  .check {
+    animation: wejdz 0.6s ease-out 3.9s backwards;
+  }
+
+  .papers svg {
+    animation: dryf 16s ease-in-out infinite alternate;
+  }
+
+  .papers .paper2 {
+    animation-duration: 21s;
+    animation-direction: alternate-reverse;
+  }
+
+  .papers .paper3 {
+    animation-duration: 25s;
+  }
+
+  .cta,
+  .features article {
+    transition: transform 0.25s ease-out, background 0.15s;
+  }
+
+  .cta:hover,
+  .features article:hover {
+    transform: translateY(-3px);
+  }
+
+  .cta:active,
+  .features article:active {
+    transform: translateY(1px);
+  }
+
+  /* Wejście przy przewijaniu. Przeglądarka bez tej funkcji pokazuje sekcje od razu. */
+  @supports (animation-timeline: view()) {
+    .before,
+    .after,
+    .features article,
+    .steps li,
+    .situations dl > div,
+    .faq details {
+      --from-x: 0px;
+      --from-y: 0px;
+      animation: odslon linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+
+    .before {
+      --from-x: -48px;
+    }
+
+    .after {
+      --from-x: 48px;
+    }
+
+    .features article {
+      --from-y: 56px;
+    }
+
+    .steps li {
+      --from-x: -32px;
+    }
+
+    .situations dl > div {
+      --from-x: 40px;
+    }
+
+    .faq details {
+      --from-y: 20px;
+    }
+  }
+}
+
+@keyframes pisz {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes wejdz {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes dryf {
+  from {
+    transform: translateY(-14px);
+  }
+  to {
+    transform: translate(10px, 18px);
+  }
+}
+
+/* `translate` zamiast `transform`, żeby nie blokować ruchu przy najechaniu. */
+@keyframes odslon {
+  from {
+    opacity: 0;
+    translate: var(--from-x) var(--from-y);
+  }
+}
+
+/* ---------- Telefon ---------- */
+
+@media (max-width: 820px) {
+  .hero,
+  .shift,
+  .features,
+  .features .wide,
+  .faq {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .papers .paper2 {
+    display: none;
+  }
+
+  .papers .paper1 {
+    top: 46%;
+    right: -60px;
+  }
+
+  .before {
+    padding-right: 0;
+    padding-top: 0;
+  }
+
+  .steps ol {
+    grid-template-columns: 1fr;
+  }
+
+  .steps li {
+    min-height: 88px;
+    padding-left: 76px;
+  }
+
+  .steps li::before {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+
+  .steps li:not(:last-child)::after {
+    top: 60px;
+    right: auto;
+    bottom: -24px;
+    left: 25px;
+    border-top: 0;
+    border-left: 2px dashed var(--paper-line);
+  }
+
+  .situations dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .bar :global(.brand) {
+    gap: 8px;
+  }
+
+  .barActions > * {
+    padding-inline: 10px;
+  }
+
+  .lead .cta,
+  .last .cta {
+    width: 100%;
+  }
+}
