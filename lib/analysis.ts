@@ -40,16 +40,15 @@ export type AnalysisErrorCode =
   | "config"
   | "provider";
 
-export type AnalysisResult =
-  | { ok: true; analysis: Analysis; review_reasons?: string[] }
-  | { ok: false; code: AnalysisErrorCode; message: string; details?: string[] };
+export type AnalysisFailure = { ok: false; code: AnalysisErrorCode; message: string; details?: string[] };
+export type AnalysisResult = { ok: true; analysis: Analysis; review_reasons?: string[] } | AnalysisFailure;
 
 const UNSUPPORTED_MESSAGE =
   "Ustawiony model (lub jego dostawca w OpenRouter) nie obsługuje structured output. " +
   "Zmień OPENROUTER_MODEL na model, który na openrouter.ai/models ma w parametrach " +
   "„structured_outputs”, a potem uruchom serwer ponownie (na Vercel: Redeploy).";
 
-function fail(code: AnalysisErrorCode, message: string, details?: string[]): AnalysisResult {
+function fail(code: AnalysisErrorCode, message: string, details?: string[]): AnalysisFailure {
   return details?.length ? { ok: false, code, message, details } : { ok: false, code, message };
 }
 
@@ -126,16 +125,18 @@ export function applyServerReview(analysis: Analysis, message: string): Analysis
   return { ok: true, analysis: { ...analysis, needs_review: true }, review_reasons: reasons };
 }
 
+type ModelOutput = { text: string | undefined; finishReason: string | undefined };
+
 // Interpretuje surowy tekst odpowiedzi modelu razem z powodem zakończenia.
-export function interpretModelOutput({
-  text,
-  finishReason,
-}: {
-  text: string | undefined;
-  finishReason: string | undefined;
-}): AnalysisResult {
+export function interpretModelOutput(output: ModelOutput): AnalysisResult {
+  const json = readModelJson(output);
+  return json.ok ? validateAnalysis(json.value) : json;
+}
+
+// Tekst modelu → JSON albo czytelny powód, dlaczego go nie ma. Pól jeszcze nie sprawdza.
+export function readModelJson({ text, finishReason }: ModelOutput): { ok: true; value: unknown } | AnalysisFailure {
   if (finishReason === "content-filter") {
-    return fail("refusal", "Model odmówił analizy tej wiadomości (filtr treści).");
+    return fail("refusal", "Model odmówił odpowiedzi (filtr treści).");
   }
   if (finishReason === "length") {
     return fail("truncated", "Odpowiedź modelu została przerwana (limit długości). Spróbuj krótszej wiadomości.");
@@ -161,11 +162,11 @@ export function interpretModelOutput({
     return fail("truncated", `Odpowiedź modelu zakończyła się nieprawidłowo (${finishReason ?? "brak powodu"}).`);
   }
 
-  return validateAnalysis(value);
+  return { ok: true, value };
 }
 
 // Zamienia błąd dostawcy (OpenRouter) na czytelny komunikat.
-export function describeProviderError(error: unknown): AnalysisResult {
+export function describeProviderError(error: unknown): AnalysisFailure {
   const cause = RetryError.isInstance(error) ? error.lastError : error;
 
   if (APICallError.isInstance(cause)) {
@@ -196,5 +197,5 @@ export function describeProviderError(error: unknown): AnalysisResult {
     return fail("provider", `Błąd dostawcy modelu (HTTP ${cause.statusCode}). Spróbuj ponownie.`);
   }
 
-  return fail("provider", "Nieoczekiwany błąd podczas analizy. Spróbuj ponownie.");
+  return fail("provider", "Nieoczekiwany błąd. Spróbuj ponownie.");
 }

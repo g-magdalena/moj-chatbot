@@ -335,6 +335,9 @@ export default function Chat({ user }: { user: CurrentUser }) {
           <Link className="secondary" href="/upload">
             Baza wiedzy
           </Link>
+          <Link className="secondary" href="/email-triage">
+            Triage
+          </Link>
           <Link className="secondary" href="/profile">
             Profil
           </Link>

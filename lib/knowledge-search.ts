@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { tool } from "ai";
 import { z } from "zod";
-import type { Embedder } from "./embeddings.ts";
+import { type Embedder, createEmbedder } from "./embeddings.ts";
 import type { Fragment } from "./knowledge-sources.ts";
 
 // Wyszukiwanie w bazie wiedzy (lekcja 6, warsztat 3). Tylko serwer, po sprawdzeniu sesji.
@@ -27,6 +27,15 @@ export async function searchKnowledge(db: SupabaseClient, embed: Embedder, quest
   return rows
     .filter((row) => row.similarity >= MIN_SIMILARITY)
     .map((row) => ({ tytul: row.title, tresc: row.content, podobienstwo: Number(row.similarity.toFixed(3)) }));
+}
+
+// Wyszukiwarka dla zalogowanej osoby: `db` pokazuje tylko jej dokumenty.
+export function knowledgeSearch(db: SupabaseClient, apiKey: string): SearchKnowledge {
+  return async (question) => {
+    const modelId = process.env.OPENROUTER_EMBEDDING_MODEL;
+    if (!modelId) throw new Error("Brak konfiguracji: uzupełnij OPENROUTER_EMBEDDING_MODEL.");
+    return searchKnowledge(db, createEmbedder({ apiKey, modelId }), question);
+  };
 }
 
 export function createKnowledgeTool(search: SearchKnowledge) {

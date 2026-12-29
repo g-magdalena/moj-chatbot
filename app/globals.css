@@ -976,6 +976,79 @@ ol.tool-labels li + li::before {
   font-size: 0.85rem;
 }
 
+/* ---------- Triage maili ---------- */
+
+.triage-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+
+.priority {
+  flex: none;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.priority.wysoki {
+  border-color: currentColor;
+  color: var(--danger);
+}
+
+.priority.średni {
+  border-color: currentColor;
+  color: var(--warning);
+}
+
+.triage-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.triage-head h2,
+.triage-head p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.triage-head p {
+  color: var(--muted);
+}
+
+.result h3 {
+  margin: 16px 0 8px;
+  font-size: 1rem;
+}
+
+.draft mark {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #fde68a;
+  color: #1f2937;
+}
+
+.triage-warning {
+  margin: 10px 0 0;
+  color: var(--warning);
+}
+
+.triage-actions {
+  margin-top: 14px;
+}
+
+.analysis-form .note {
+  margin: 0;
+}
+
 /* ---------- Telefon ---------- */
 
 @media (max-width: 560px) {

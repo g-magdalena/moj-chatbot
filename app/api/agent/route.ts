@@ -5,8 +5,7 @@ import { readAgentMode } from "@/lib/agent-request";
 import { getUserSession } from "@/lib/auth";
 import { readConversationId } from "@/lib/conversation-text";
 import { hasConversation, saveExchange } from "@/lib/conversations";
-import { createEmbedder } from "@/lib/embeddings";
-import { searchKnowledge } from "@/lib/knowledge-search";
+import { knowledgeSearch } from "@/lib/knowledge-search";
 import { notesFor } from "@/lib/notes";
 import type { ProfileChange } from "@/lib/profile";
 import { changeProfile, loadProfile } from "@/lib/profile-store";
@@ -73,11 +72,7 @@ export async function POST(req: Request) {
       return null;
     });
     const memory = { profile, save: async (change: ProfileChange) => changeProfile(db, change) };
-    const search = async (question: string) => {
-      const embeddingModelId = process.env.OPENROUTER_EMBEDDING_MODEL;
-      if (!embeddingModelId) throw new Error("Brak konfiguracji: uzupełnij OPENROUTER_EMBEDDING_MODEL.");
-      return searchKnowledge(db, createEmbedder({ apiKey, modelId: embeddingModelId }), question);
-    };
+    const search = knowledgeSearch(db, apiKey);
     return handleChat(body, { apiKey, modelId }, undefined, store, memory, search, notesFor(user.id));
   }
   if (mode === "analyze") return handleAnalyze(body, { apiKey, modelId });
