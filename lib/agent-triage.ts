@@ -31,6 +31,9 @@ Szkic odpowiedzi:
 - Forma „Pan” lub „Pani” tylko wtedy, gdy wynika z imienia albo treści. W innym razie pisz bezosobowo.
 - Nie potwierdzaj i nie obiecuj niczego, czego nie wiesz: że wpłata dotarła, że będzie zwrot albo wymiana,
   że ktoś zapisze klienta, że odpowiedź przyjdzie w podanym terminie. Napisz, że sprawa zostanie sprawdzona.
+- W chwili pisania szkicu nikt jeszcze niczego nie zrobił. Nie pisz o czynnościach jako wykonanych
+  („przekazaliśmy”, „przyjęliśmy zgłoszenie”, „zgłoszenie zostało przyjęte”, „sprawdziliśmy”). Pisz: „sprawdzimy tę sprawę”.
+- Nie obiecuj, że coś stanie się przed terminem z maila, ani „pilnie”, „niezwłocznie” czy „jak najszybciej”.
 - Gdy mail jest niejasny, nie zgaduj tematu: dopytaj, o co chodzi.
 - Nie proś o hasło, numer karty ani inne poufne dane.
 
