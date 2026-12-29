@@ -3,7 +3,7 @@ import { publicSupabaseConfig } from "./supabase-config";
 
 // Jedyne miejsce, które łączy się z tabelami w Supabase. Tylko dla serwera.
 // Baza widzi zapytanie jako zalogowaną osobę, więc RLS przepuszcza wyłącznie jej wiersze.
-// Wyjątki to tabele briefings, api_usage i security_events: patrz tableWithSecretKey niżej.
+// Wyjątki korzystają z klucza secret i są wypisane niżej, za secretClient.
 
 const DB_TIMEOUT_MS = 10_000;
 
@@ -19,9 +19,9 @@ export function createUserDb(accessToken: string): SupabaseClient {
   return createClient(config.url, config.key, { accessToken: async () => accessToken, global: { fetch: freshFetch } });
 }
 
-// Klucz secret omija RLS. Funkcja oddaje tylko jedną z wymienionych tabel, a nie całe połączenie,
-// żeby tym kluczem nie dało się przypadkiem czytać rozmów, profili, notatek ani dokumentów.
-function tableWithSecretKey(name: "briefings" | "api_usage" | "security_events") {
+// Klucz secret omija RLS. To połączenie nie wychodzi z tego pliku: na zewnątrz oddajemy tylko wybrane
+// tabele, kolumny i czynności, żeby nie dało się przypadkiem czytać treści rozmów, profili, notatek ani dokumentów.
+function secretClient(): SupabaseClient {
   if (typeof window !== "undefined") throw new Error("Baza jest dostępna tylko na serwerze.");
   const url = publicSupabaseConfig()?.url;
   const secretKey = process.env.SUPABASE_SECRET_KEY;
@@ -29,8 +29,10 @@ function tableWithSecretKey(name: "briefings" | "api_usage" | "security_events")
   return createClient(url, secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { fetch: freshFetch },
-  }).from(name);
+  });
 }
+
+const tableWithSecretKey = (name: "briefings" | "api_usage" | "security_events") => secretClient().from(name);
 
 // Raporty agenta (lekcja 9). Harmonogram i webhook nie mają zalogowanej osoby.
 export const briefingsTable = () => tableWithSecretKey("briefings");
@@ -41,3 +43,18 @@ export const usageTable = () => tableWithSecretKey("api_usage");
 
 // Dziennik blokad (lekcja 10). Zapisuje go serwer, a czyta tylko panel administratora.
 export const securityEventsTable = () => tableWithSecretKey("security_events");
+
+// Panel administratora (lekcja 11): czyje są rozmowy i z którego dnia. Bez tytułów i bez treści.
+export const conversationDates = () => secretClient().from("conversations").select("id, user_id, created_at");
+
+// Konta w Supabase Auth (lekcja 11): lista, jedno konto i blokada. Bez usuwania i bez zmiany haseł.
+// Lista i blokada tylko dla administratora, a `get` także przy sprawdzaniu blokady w limitCall.
+export function accountsAdmin() {
+  const { admin } = secretClient().auth;
+  return {
+    list: (page: number, perPage: number) => admin.listUsers({ page, perPage }),
+    get: (id: string) => admin.getUserById(id),
+    // Supabase wymaga czasu trwania. 100 lat to w praktyce „do odwołania”.
+    setBan: (id: string, ban: boolean) => admin.updateUserById(id, { ban_duration: ban ? "876000h" : "none" }),
+  };
+}

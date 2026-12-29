@@ -1,3 +1,4 @@
+import { isBanned } from "./admin-stats";
 import {
   type CallStore,
   type Caller,
@@ -9,15 +10,17 @@ import {
   takeCall,
 } from "./rate-limit";
 import { type EventKind, type EventStore, recordEvent } from "./security-events";
-import { securityEventsTable, usageTable } from "./supabase";
+import { accountsAdmin, securityEventsTable, usageTable } from "./supabase";
 
 // Wspólny licznik wszystkich miejsc, w których człowiek wywołuje model albo płatną usługę, oraz zapis blokad.
 // Osoba (`user`) musi pochodzić ze sprawdzonej sesji (lib/auth.ts).
 
 export type UsageRow = {
   id: number;
+  created_at: string;
   user_id: string;
   user_email: string | null;
+  model: string | null;
   input_tokens: number;
   output_tokens: number;
 };
@@ -30,7 +33,7 @@ export async function usageSince(since: Date, userId?: string): Promise<UsageRow
   const rows: UsageRow[] = [];
   for (let last: number | null = null; ; ) {
     let query = usageTable()
-      .select("id, user_id, user_email, input_tokens, output_tokens")
+      .select("id, created_at, user_id, user_email, model, input_tokens, output_tokens")
       .gte("created_at", since.toISOString())
       .order("id", { ascending: false })
       .limit(PAGE);
@@ -111,8 +114,27 @@ export type Endpoint = "czat" | "analiza" | "misje" | "triage" | "obraz" | "doku
 // Zgoda na jedno wywołanie. `onUsage` dopisuje do niego tokeny, które zwróci model.
 export type Allowance = { ok: true; onUsage: OnUsage } | Refusal;
 
+// Blokada w Supabase zamyka logowanie, ale wydana wcześniej sesja działa jeszcze do godziny.
+// Dlatego przed każdym wywołaniem modelu pytamy o stan konta i blokada działa od razu.
+async function checkBan(user: Caller): Promise<Refusal | null> {
+  try {
+    const { data, error } = await accountsAdmin().get(user.id);
+    if (error) throw new Error(`Nie sprawdzono konta: ${error.message}`);
+    if (!isBanned(data.user, new Date())) return null;
+  } catch (error) {
+    // Wątpliwość oznacza brak zgody, tak samo jak przy limitach.
+    console.error(error);
+    return { ok: false, status: 503, message: "Nie udało się sprawdzić konta, więc niczego nie uruchomiono. Spróbuj ponownie za chwilę." };
+  }
+  await reportEvent(user, "zablokowane konto", "próba użycia agenta");
+  return { ok: false, status: 403, message: "To konto jest zablokowane. Skontaktuj się z administratorem." };
+}
+
 // Wołamy zaraz po sprawdzeniu logowania, przed walidacją.
 export async function limitCall(user: Caller, endpoint: Endpoint, model: string | undefined): Promise<Allowance> {
+  const banned = await checkBan(user);
+  if (banned) return banned;
+
   const call = await takeCall(
     callStore,
     { userId: user.id, email: user.email, endpoint, model: model ?? null },

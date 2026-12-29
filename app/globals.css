@@ -1227,20 +1227,20 @@ ol.tool-labels li + li::before {
   background: var(--surface-2);
 }
 
-/* ---------- Panel bezpieczeństwa ---------- */
+/* ---------- Panel administratora ---------- */
 
-.security section {
+.admin section {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.security h2,
-.security p {
+.admin h2,
+.admin p {
   margin: 0;
 }
 
-.security td {
+.admin td {
   overflow-wrap: anywhere;
 }
 
@@ -1258,6 +1258,179 @@ ol.tool-labels li + li::before {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
+}
+
+.admin {
+  max-width: 1080px;
+  padding-bottom: 40px;
+  /* Kolory serii sprawdzone pod kątem daltonizmu: fiolet z aplikacji i zieleń. */
+  --series-1: #4338ca;
+  --series-2: #00b894;
+}
+
+:root[data-theme="dark"] .admin {
+  --series-1: #7c74f2;
+  --series-2: #00a888;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .admin {
+    --series-1: #7c74f2;
+    --series-2: #00a888;
+  }
+}
+
+.admin .tab {
+  white-space: nowrap;
+}
+
+.admin-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-bar p {
+  color: var(--muted);
+}
+
+.tiles,
+.charts {
+  display: grid;
+  gap: 16px;
+}
+
+.tiles {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.charts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+}
+
+.tile,
+.admin .chart {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tile h2 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.tile strong {
+  font-size: 1.9rem;
+  line-height: 1.15;
+}
+
+.tile p {
+  font-size: 0.95rem;
+}
+
+.tile .source {
+  margin-top: auto;
+  padding-top: 6px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.chart h2 {
+  font-size: 1rem;
+}
+
+.chart-area {
+  height: 220px;
+  font-size: 0.8rem;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.chart-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 3px;
+}
+
+.chart-tip {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.admin summary {
+  cursor: pointer;
+  color: var(--link);
+  font-weight: 500;
+}
+
+.admin details .mission-table {
+  margin-top: 12px;
+}
+
+.admin .number {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.mission-table table.accounts {
+  min-width: 940px;
+}
+
+.admin .accounts td {
+  vertical-align: middle;
+  overflow-wrap: normal;
+}
+
+.admin .accounts .email {
+  min-width: 180px;
+  overflow-wrap: anywhere;
+}
+
+.admin .accounts th.number {
+  white-space: normal;
+}
+
+.account-search {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 420px;
+}
+
+.account-search input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
 }
 
 /* ---------- Telefon ---------- */

@@ -346,8 +346,8 @@ export default function Chat({ user }: { user: CurrentUser }) {
               <Link className="secondary" href="/upload">
                 Baza wiedzy
               </Link>
-              <Link className="secondary" href="/admin/security">
-                Bezpieczeństwo
+              <Link className="secondary" href="/admin/dashboard">
+                Panel
               </Link>
             </>
           )}

@@ -26,7 +26,7 @@ export type CallStore = {
 export type Limits = { callsPerHour: number; tokensPerDay: number };
 export type LimitEvent = { kind: Extract<EventKind, "limit godzinowy" | "limit dzienny">; reason: string };
 // `event` jest tylko przy przekroczonym limicie. Awaria licznika to nie próba nadużycia.
-export type Refusal = { ok: false; status: 429 | 503; message: string; event?: LimitEvent };
+export type Refusal = { ok: false; status: 403 | 429 | 503; message: string; event?: LimitEvent };
 export type TakenCall = { ok: true; id: number } | Refusal;
 
 // Zła wartość zmiennej nie wyłącza limitu, tylko przywraca domyślny.

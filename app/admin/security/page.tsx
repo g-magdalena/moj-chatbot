@@ -1,13 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import ThemeToggle from "@/app/ThemeToggle";
-import UserMenu from "@/app/UserMenu";
+import AdminPage, { loadForAdmin } from "@/app/admin/AdminPage";
 import { requireSession } from "@/lib/auth";
 import { fetchedAtLabel } from "@/lib/http";
 import { numberLabel, timeLeftLabel } from "@/lib/rate-limit";
 import { TOP_USERS } from "@/lib/security-panel";
 import { type SecurityPanel, loadSecurityPanel } from "@/lib/security-store";
-import { reportEvent } from "@/lib/usage";
 
 export const metadata: Metadata = { title: "Bezpieczeństwo" };
 
@@ -111,50 +108,16 @@ function Panel({ panel: { now, day, limits, events, alerts, users } }: { panel: 
 }
 
 export default async function SecurityPage() {
-  // Najpierw sesja, potem rola. Dopiero wtedy serwer czyta dane kluczem secret.
   const { user } = await requireSession("/admin/security");
-
-  let panel: SecurityPanel | null = null;
-  if (user.isAdmin) {
-    try {
-      panel = await loadSecurityPanel(user);
-    } catch (error) {
-      console.error(error);
-    }
-  } else {
-    await reportEvent(user, "brak dostępu", "wejście na panel bezpieczeństwa");
-  }
-
+  const panel = await loadForAdmin(user, "wejście na panel bezpieczeństwa", () => loadSecurityPanel(user));
   return (
-    <main className="chat security">
-      <header className="top">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            SN
-          </span>
-          <div>
-            <h1>Bezpieczeństwo</h1>
-            <p className="tagline">Zablokowane próby i zużycie tokenów, bez treści rozmów</p>
-          </div>
-        </div>
-        <div className="top-actions">
-          <ThemeToggle />
-          <Link className="secondary" href="/">
-            Czat
-          </Link>
-          <UserMenu user={user} />
-        </div>
-      </header>
-
-      {panel ? (
-        <Panel panel={panel} />
-      ) : (
-        <p className="error" role="alert">
-          {user.isAdmin
-            ? "Nie udało się wczytać danych panelu. Odśwież stronę za chwilę."
-            : "Brak dostępu. Ten panel jest tylko dla administratora."}
-        </p>
-      )}
-    </main>
+    <AdminPage
+      user={user}
+      path="/admin/security"
+      title="Bezpieczeństwo"
+      tagline="Zablokowane próby i zużycie tokenów, bez treści rozmów"
+    >
+      {panel && <Panel panel={panel} />}
+    </AdminPage>
   );
 }

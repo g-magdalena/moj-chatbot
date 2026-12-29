@@ -23,5 +23,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Wiadomości i dokumenty sprawdza `lib/input-guard.ts` (zwroty w `lib/blocked-phrases.ts`), a odpowiedzi `lib/output-guard.ts`, zanim trafią na ekran lub do bazy.
 - Dokumenty dodaje i usuwa tylko administrator (`ADMIN_EMAILS`), sprawdzany na serwerze.
 - Agent niczego nie wysyła na zewnątrz. Wartości z `.env.local` nie czytamy, nie wypisujemy i nie zapisujemy w kodzie.
+- Wyjątek 6: panel `/admin/*` czyta kluczem secret daty i właścicieli rozmów (`conversationDates`, bez tytułów i treści) oraz konta (`accountsAdmin`), dopiero po sprawdzeniu administratora. `limitCall` używa `accountsAdmin().get` tylko do sprawdzenia, czy własne konto osoby nie jest zablokowane.
+- Klucz secret nie wychodzi z `lib/supabase.ts`. Każda strona i akcja panelu sama sprawdza administratora na serwerze (`loadForAdmin`, `requireAdmin`). Konta administratorów nie da się zablokować.
+- Ceny modeli są tylko w `lib/pricing.ts`. Koszt zawsze podpisujemy „szacunek”, a nieznany pokazujemy jako „brak danych”.
 - Wyjątek 5: strona powitalna pod `/` jest dostępna bez logowania. Nie czyta bazy i nie wywołuje modelu. Zalogowana osoba widzi pod `/` czat.
 - Teksty o produkcie zaczynaj od przeczytania `PRODUKT.md`. Strona powitalna opisuje tylko to, co naprawdę jest w kodzie.

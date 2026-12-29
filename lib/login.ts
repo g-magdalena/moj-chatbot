@@ -31,6 +31,7 @@ export const isLandingRequest = (pathname: string, params: URLSearchParams): boo
 const LOGIN_PROBLEMS = {
   anulowano: "Logowanie przez Google zostało anulowane. Możesz spróbować ponownie albo użyć e-maila i hasła.",
   rejestracja: "Zakładanie nowych kont jest teraz wyłączone.",
+  blokada: "To konto jest zablokowane. Skontaktuj się z administratorem.",
   google: "Nie udało się zalogować przez Google. Spróbuj ponownie.",
 };
 export type LoginProblem = keyof typeof LOGIN_PROBLEMS;
@@ -45,7 +46,8 @@ export function oauthProblem(params: URLSearchParams): LoginProblem | null {
   const code = params.get("error_code");
   if (!error && !code) return null;
   if (code === "signup_disabled") return "rejestracja";
-  return error === "access_denied" && code !== "user_banned" ? "anulowano" : "google";
+  if (code === "user_banned") return "blokada";
+  return error === "access_denied" ? "anulowano" : "google";
 }
 
 // Imię i zdjęcie z danych konta. Tylko do wyświetlania: użytkownik może te dane zmienić,
@@ -75,6 +77,7 @@ const MESSAGES: Record<string, string> = {
   invalid_credentials: "Nieprawidłowy e-mail lub hasło.",
   user_already_exists: "Konto z tym adresem już istnieje. Przejdź do zakładki „Zaloguj się”.",
   email_exists: "Konto z tym adresem już istnieje. Przejdź do zakładki „Zaloguj się”.",
+  user_banned: "To konto jest zablokowane. Skontaktuj się z administratorem.",
   weak_password: `Hasło jest za słabe. Użyj co najmniej ${MIN_PASSWORD} znaków, najlepiej liter i cyfr.`,
   email_address_invalid: "Ten adres e-mail nie jest przyjmowany. Podaj inny.",
   validation_failed: "Sprawdź adres e-mail i hasło.",
