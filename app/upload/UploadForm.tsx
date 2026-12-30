@@ -107,7 +107,8 @@ export default function UploadForm() {
         onChange={(e) => setContent(e.target.value)}
       />
       <p className="tagline">
-        {content.length} / {MAX_CONTENT} znaków. Nie wklejaj danych osobowych ani poufnych dokumentów.
+        {content.length} / {MAX_CONTENT} znaków. Treść może zobaczyć każda zalogowana osoba, więc nie wklejaj
+        danych osobowych ani poufnych dokumentów.
       </p>
       {isBusy && (
         <p className="status" role="status">

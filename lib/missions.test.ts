@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SearchKnowledge } from "./knowledge-search.ts";
+import { type CheckFacts, type Fact, readFacts } from "./mission-facts.ts";
 import { type Research, readPages } from "./mission-research.ts";
 import type { MissionResult } from "./mission-types.ts";
-import { NO_DATA, readMissionRequest, runMission } from "./missions.ts";
+import { NO_DATA, missionList, readMissionRequest, runMission } from "./missions.ts";
+import { EMPTY_PROFILE } from "./profile.ts";
 import type { GenerateStructured } from "./structured.ts";
 
 const page = (n: number) => ({ url: `https://strona${n}.pl/`, tytul: `Strona ${n}`, fragment: "" });
@@ -20,10 +22,12 @@ async function run(
   research: (task: string) => Research,
   generate: GenerateStructured,
   search = noSearch,
+  profile = async () => EMPTY_PROFILE,
+  check: CheckFacts = async () => ({ ok: true, fakty: [] }),
 ) {
   const request = readMissionRequest(body);
   assert.ok("mission" in request);
-  return runMission(request, { research: async (task) => research(task), generate, search });
+  return runMission(request, { research: async (task) => research(task), generate, search, profile, check });
 }
 const text = (wynik: MissionResult, tytul: string) => {
   const section = wynik.sekcje.find((item) => item.tytul === tytul);
@@ -127,6 +131,7 @@ const oferta = {
     { pytanie: "Czy działa z Allegro?", odpowiedz: "Tak", zrodla: [] },
   ],
   szkic: "Dzień dobry, Start kosztuje 490 zł netto.",
+  uzytePreferencje: [] as string[],
 };
 const zapytanie = { misja: "oferta", pola: { zapytanie: "Mam sklep.\nIle kosztuje agent i ile trwa wdrożenie?" } };
 const noWeb = () => assert.fail("oferta nie korzysta z internetu");
@@ -162,4 +167,72 @@ test("oferta: za mało danych, pusta baza i awaria bazy", async () => {
   assert.ok(empty.ok && /brak danych/.test(text(empty.wynik, "Dobrany pakiet")));
   const broken = await run(zapytanie, noWeb, never, async () => Promise.reject(new Error("baza")));
   assert.ok(!broken.ok && /Baza wiedzy nie odpowiada/.test(broken.message));
+});
+
+const list = (wynik: MissionResult, tytul: string) => {
+  const section = wynik.sekcje.find((item) => item.tytul === tytul);
+  return section?.typ === "lista" ? section.punkty : [];
+};
+const fact = (narzedzie: string, tekst: string, ok = true): Fact => ({ narzedzie, zrodlo: "Źródło", tekst, ok });
+
+test("oferta: baza wiedzy, pamięć i narzędzia w jednym wyniku", async () => {
+  const fakty = [fact("kalkulator", "490 × 12 = 5880"), fact("waluty", "Serwis nie odpowiada.", false), fact("swieta", "2027-01-06 (środa) Święto Trzech Króli")];
+  let prompt = "";
+  const generate = (async (request: { prompt: string }) => {
+    prompt = request.prompt;
+    return {
+      ok: true,
+      value: {
+        ...oferta,
+        pytania: [{ pytanie: "Czy możemy porozmawiać 6 stycznia?", odpowiedz: "To dzień wolny", zrodla: [4] }],
+        szkic: "Dzień dobry, Start kosztuje 490 zł netto, a za rok 5 880 zł netto.\n\nZespół obsługi",
+        uzytePreferencje: ["styl odpowiedzi", "zmyślona"],
+      },
+    };
+  }) as unknown as GenerateStructured;
+  const profile = async () => ({ name: "Ada", preferences: { "styl odpowiedzi": "krótko", miasto: "Toruń" } });
+  const outcome = await run(zapytanie, noWeb, generate, async () => cennik, profile, async (text, fragments) => {
+    assert.ok(text.includes("Mam sklep") && fragments.length === 2);
+    return { ok: true, fakty };
+  });
+  assert.ok(outcome.ok);
+  const { wynik } = outcome;
+  // Kwota z kalkulatora jest znana, więc nie ma ostrzeżenia. Nieudane narzędzie nie jest źródłem.
+  assert.deepEqual(wynik.uwagi, []);
+  assert.deepEqual(wynik.zrodla.map((source) => source.cytat), [cennik[0].tresc, fakty[2].tekst, fakty[0].tekst]);
+  assert.ok(prompt.includes("5880") && !prompt.includes("Serwis nie odpowiada"));
+  const szkic = wynik.sekcje.find((item) => item.typ === "szkic");
+  assert.ok(szkic?.typ === "szkic" && szkic.tekst.endsWith("netto.\n\nAda\nZespół obsługi"));
+  const used = list(wynik, "Z czego skorzystał agent").map((item) => item.tekst).join("\n");
+  assert.match(used, /przeczytane fragmenty: 2, dokumenty: Cennik, FAQ/);
+  assert.match(used, /podpis: Ada; styl: styl odpowiedzi \(krótko\)/);
+  assert.ok(!/zmyślona|Toruń/.test(used) && used.includes("490 × 12 = 5880"));
+});
+
+test("oferta: awaria pamięci i narzędzi nie zatrzymuje szkicu", async () => {
+  const outcome = await run(zapytanie, noWeb, answer({ ...oferta, pytania: [] }), async () => cennik, async () => Promise.reject(new Error("baza")), async () => ({ ok: false, message: "Za długo." }));
+  assert.ok(outcome.ok && outcome.wynik.uwagi.length === 2);
+  assert.match(outcome.wynik.uwagi.join(" "), /profilu.*nie użył narzędzi/);
+});
+
+test("fakty: czytelne wyniki, bez powtórzeń i bez NIP, którego nie ma w zapytaniu", () => {
+  const swieta = { kraj: "PL", rok: 2027, miesiac: 1, liczba: 1, swieta: [{ data: "2027-01-06", nazwa: "Trzech Króli", nazwaAng: null, dzienTygodnia: "środa" }], pobrano: "", zrodlo: "Nager.Date" };
+  const company = { nip: "5213017228", wWykazie: false, komunikat: "Nie ma w wykazie.", pobrano: "", zrodlo: "VAT" };
+  const results = [
+    { toolName: "swieta", input: {}, output: swieta },
+    { toolName: "swieta", input: {}, output: swieta },
+    { toolName: "sprawdzFirme", input: { nip: "521-301-72-28" }, output: company },
+    { toolName: "kalkulator", input: {}, output: { blad: "Nie można dzielić przez zero." } },
+  ];
+  assert.deepEqual(readFacts(results, "Nasz NIP to 521 301 72 28.").map((item) => [item.narzedzie, item.ok]), [["swieta", true], ["sprawdzFirme", true], ["kalkulator", false]]);
+  const other = readFacts(results, "Bez numeru.");
+  assert.equal(other.length, 2);
+  assert.equal(other[0].tekst, "Dni wolne, kraj PL, 01.2027: 2027-01-06 (środa) Trzech Króli.");
+});
+
+test("nowe konto bez cennika: komunikat nie każe robić tego, czego ta osoba nie może", async () => {
+  const outcome = await run(zapytanie, noWeb, async () => assert.fail("model nie powinien działać"), async () => []);
+  assert.ok(outcome.ok && /Dokumenty dodaje administrator/.test(text(outcome.wynik, "Dobrany pakiet")));
+  const example = missionList().find((item) => item.id === "oferta")!.pola[0];
+  assert.ok(example.przyklad && example.przyklad.length <= example.maks);
 });

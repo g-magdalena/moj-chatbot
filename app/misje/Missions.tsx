@@ -88,14 +88,26 @@ export default function Missions({ missions }: { missions: MissionInfo[] }) {
 
       <form className="analysis-form" onSubmit={handleSubmit}>
         {selected.pola.map((field) => (
-          <label key={key(field.nazwa)} className="mission-field">
-            {field.etykieta}
-            {field.wiersze ? (
-              <textarea rows={field.wiersze} {...inputProps(field)} />
-            ) : (
-              <input type="text" {...inputProps(field)} />
+          <div key={key(field.nazwa)} className="mission-field">
+            <label className="mission-field">
+              {field.etykieta}
+              {field.wiersze ? (
+                <textarea rows={field.wiersze} {...inputProps(field)} />
+              ) : (
+                <input type="text" {...inputProps(field)} />
+              )}
+            </label>
+            {field.przyklad && (
+              <button
+                type="button"
+                className="secondary mission-example"
+                disabled={isBusy}
+                onClick={() => setValues({ ...values, [key(field.nazwa)]: field.przyklad! })}
+              >
+                Wstaw przykład
+              </button>
             )}
-          </label>
+          </div>
         ))}
         <button type="submit" disabled={isBusy || isIncomplete}>
           {isBusy ? "Agent pracuje…" : "Uruchom misję"}

@@ -29,4 +29,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Wyjątek 5: strona powitalna pod `/` jest dostępna bez logowania. Nie czyta bazy i nie wywołuje modelu. Zalogowana osoba widzi pod `/` czat.
 - Teksty o produkcie zaczynaj od przeczytania `PRODUKT.md`. Strona powitalna opisuje tylko to, co naprawdę jest w kodzie.
 - Wyjątek 7: bez logowania dostępne są też ikony (`/icon/*`, `/apple-icon`, `/favicon.ico`), podgląd linku (`/opengraph-image`) i `/manifest.webmanifest`. Nie zawierają żadnych danych.
+- Wyjątek 8: dokumenty kont z tabeli `company_editors` (wspólny cennik) może czytać każda zalogowana osoba. Pilnuje tego RLS. Listę kont zmienia tylko właściciel projektu w Supabase, nigdy aplikacja. Zmieniać i usuwać dokument może tylko jego właściciel.
+- Misja „Oferta dla klienta” łączy bazę wiedzy, profil i narzędzia (`lib/mission-facts.ts`). Do oferty trafiają wyniki narzędzi, a nie słowa modelu.
+- Zmianę struktury bazy dopisz w `baza.sql`, bo z niego odtwarza się projekt. Instrukcja uruchomienia jest w `README.md`.
 - Wygląd: strony po zalogowaniu używają `app/PageHeader.tsx`, a puste miejsca `app/EmptyState.tsx`. Odstępy, rozmiary tekstu i kolory bierz ze zmiennych w `app/globals.css`.

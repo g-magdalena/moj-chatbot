@@ -30,7 +30,7 @@ export async function searchKnowledge(db: SupabaseClient, embed: Embedder, quest
     .map((row) => ({ tytul: row.title, tresc: row.content, podobienstwo: Number(row.similarity.toFixed(3)) }));
 }
 
-// Wyszukiwarka dla zalogowanej osoby: `db` pokazuje tylko jej dokumenty.
+// Wyszukiwarka dla zalogowanej osoby: `db` pokazuje jej dokumenty i wspólne dokumenty firmy (company_editors).
 export function knowledgeSearch(db: SupabaseClient, apiKey: string, onUsage?: OnUsage): SearchKnowledge {
   return async (question) => {
     const modelId = process.env.OPENROUTER_EMBEDDING_MODEL;

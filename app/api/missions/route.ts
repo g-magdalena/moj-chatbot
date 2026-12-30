@@ -1,7 +1,9 @@
 import { getUserSession } from "@/lib/auth";
 import { knowledgeSearch } from "@/lib/knowledge-search";
+import { createFactChecker } from "@/lib/mission-facts";
 import { createResearcher } from "@/lib/mission-research";
 import { readMissionRequest, runMission } from "@/lib/missions";
+import { loadProfile } from "@/lib/profile-store";
 import { createStructuredGenerator } from "@/lib/structured";
 import { limitCall } from "@/lib/usage";
 
@@ -32,7 +34,9 @@ export async function POST(req: Request) {
   const outcome = await runMission(request, {
     research: createResearcher(config, call.onUsage),
     generate: createStructuredGenerator(config, call.onUsage),
-    search: knowledgeSearch(session.db, apiKey, call.onUsage), // tylko dokumenty zalogowanej osoby
+    search: knowledgeSearch(session.db, apiKey, call.onUsage), // dokumenty tej osoby i wspólny cennik
+    profile: () => loadProfile(session.db), // tylko profil zalogowanej osoby
+    check: createFactChecker(config, call.onUsage),
   });
   return outcome.ok
     ? Response.json({ wynik: outcome.wynik }, { headers: { "Cache-Control": "no-store" } })

@@ -25,7 +25,7 @@ export default async function UploadPage() {
 
   return (
     <main className="chat upload">
-      <PageHeader user={user} path="/upload" title="Baza wiedzy" tagline="Dokumenty, z których ma korzystać agent" />
+      <PageHeader user={user} path="/upload" title="Baza wiedzy" tagline="Dokumenty, z których agent korzysta na każdym koncie" />
 
       {user.isAdmin ? (
         <>

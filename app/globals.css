@@ -1228,6 +1228,18 @@ ol.tool-labels li + li::before {
   gap: var(--space-2);
 }
 
+/* Mniej ważny od „Uruchom misję”, więc nie dziedziczy wyglądu głównego przycisku formularza. */
+.analysis-form .mission-example {
+  align-self: flex-start;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+}
+
+.analysis-form .mission-example:hover:not(:disabled) {
+  background: var(--chip-hover);
+}
+
 .mission-result {
   overflow-wrap: anywhere;
 }
