@@ -516,7 +516,7 @@ function describeMemory(author: Profile | null, used: readonly string[]): string
   const styles = [...new Set(used)].filter((key) => Object.hasOwn(author.preferences, key)).map((key) => `${key} (${author.preferences[key]})`);
   const parts = [author.name && `podpis: ${author.name}`, styles.length > 0 && `styl: ${styles.join(", ")}`].filter(Boolean);
   if (parts.length > 0) return `👤 pamięć: ${parts.join("; ")}`;
-  return "👤 pamięć: nic nie pasowało. Imię i styl odpowiedzi możesz dodać na stronie „Profil”";
+  return "👤 pamięć: nic nie pasowało. Imię dodasz na stronie „Profil”, a ulubiony styl odpowiedzi podaj agentowi w czacie";
 }
 
 function describeTools(facts: readonly Fact[] | null, sources: readonly Source[]): Cited[] {
